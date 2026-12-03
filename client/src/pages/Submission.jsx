@@ -1,12 +1,95 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useUser } from "../context/UserContext";
 import FilePreview from "../components/FilePreview";
 import SubmissionConfirmModal from "../components/SubmissionConfirmModal";
 
 function Submission() {
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [submissionFiles, setSubmissionFiles] = useState([]);
+    const [allDrafts, setAllDrafts] = useState([]);
+    const [selectedDraftId, setSelectedDraftId] = useState(null);
+    const [selectedDraft, setSelectedDraft] = useState(null);
+    const [draftIdAssignmentStringMap, setDraftIdAssignmentStringMap] = useState({});
+    const [assignment, setAssignment] = useState(null);
+    const { user } = useUser();
 
-    let draft;
-    let assignment;
+
+    useEffect(() => {
+        if (!user?.id) return;
+
+        const fetchDrafts = async () => {
+            try {
+                const response = await fetch(`/api/draft?userId=${user?.id}`);
+
+                const data = await response.json();
+                setAllDrafts(data.data);
+            } catch (error) {
+                console.error('Error loading drafts:', error);
+            } finally {
+                // setLoading?.(false);
+            }
+        };
+
+        fetchDrafts();
+    }, []);
+
+    useEffect(() => {
+        if (!user?.id) return;
+
+        const fetchDrafts = async () => {
+            try {
+                const response = await fetch(`/api/draft?userId=${user?.id}`);
+
+                const data = await response.json();
+                const list = Array.isArray(data) ? data : data.data || [];
+                setAllDrafts(list);
+
+                if (Object.keys(draftIdAssignmentStringMap).length !== list.length) {
+                    const entries = await Promise.all(
+                        list.map(async (draft) => {
+                            const response = await fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}?userId=${user?.id}`);
+                            const data = await response.json();
+
+                            const label = data?.name
+                                ? `- ${data.name} (${data.course_code})`
+                                : '- Unnamed Assignment';
+
+                            return [draft._id, label];
+                        })
+                    );
+
+                    const newMap = Object.fromEntries(entries);
+                    setDraftIdAssignmentStringMap((prev) => ({
+                        ...prev,
+                        ...newMap
+                    }));
+                }
+
+                if (list.length && !selectedDraftId) {
+                    setSelectedDraftId(list[0]._id);
+                }
+
+                if (selectedDraftId) {
+                    const draft = list.find((d) => d._id === selectedDraftId);
+                    setSelectedDraft(draft || null);
+
+                    const assignmentResponse = await fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}?userId=${user?.id}`);
+
+                    const assignmentData = await assignmentResponse.json();
+
+                    if (!assignmentResponse.ok) {
+                        throw new Error(assignmentData.error || 'Failed to fetch assignment');
+                    }
+
+                    setAssignment(assignmentData);
+                }
+            } catch (error) {
+                console.error('Error loading drafts:', error);
+            }
+        };
+        fetchDrafts();
+    }, [user?.id, selectedDraftId]);
+
     let fileUploading = false;
     let filePreviewParams;
 
@@ -14,12 +97,20 @@ function Submission() {
         <div className="flex flex-col w-full h-full gap-4 p-4">
             <div className="flex flex-row justify-between w-full items-center">
                 <h1 className="text-left text-6xl font-semibold underline">
-                    Submit {draft ? draft?.title : 'Draft'}
+                    Submit {selectedDraft ? selectedDraft?.title : 'Draft'}
                 </h1>
                 <div className="border-2 border-black bg-slate-200 p-2">
-                    <span className="text-left text-xl">
-                        {assignment ? `${assignment?.name} - ${assignment?.course_code}` : 'No Assignment Selected'}
-                    </span>
+                    <select
+                        value={selectedDraftId || ''}
+                        onChange={(e) => setSelectedDraftId(e.target.value)}
+                        className="truncate"
+                    >
+                        {allDrafts.map((d) => (
+                            <option key={d._id} value={d._id} className="mr-2 truncate max-w-full">
+                                {d.title || d.name || 'Untitled Draft'} {draftIdAssignmentStringMap[d._id]}
+                            </option>
+                        ))}
+                    </select>
                 </div>
             </div>
             <div className="w-full">
@@ -33,12 +124,12 @@ function Submission() {
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-lg border border-2 border-slate-600 bg-slate-600 text-white p-5">
 
-                    {draft?.files.length === 0 || !draft?.files ? (
+                    {selectedDraft?.files.length === 0 || !selectedDraft?.files ? (
                         <span className="text-zinc-300 italic text-base">
                             None
                         </span>
                     ) : (
-                        draft?.files.map((item, index) => (
+                        selectedDraft?.files.map((item, index) => (
                             <span key={item.fileId || index} className="inline-flex items-center hover:bg-slate-500 transition-all gap-2">
                                 {item.fileName}
                             </span>
@@ -91,7 +182,7 @@ function Submission() {
             <SubmissionConfirmModal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
-                files={[{name: "A"}, {name: "Lot"}, {name: "Of"}, {name: "Files"}, {name: "To"}, {name: "Submit"}, {name: "ReallyLongFileNameSubmission"}]}
+                files={[{ name: "A" }, { name: "Lot" }, { name: "Of" }, { name: "Files" }, { name: "To" }, { name: "Submit" }, { name: "ReallyLongFileNameSubmission" }]}
             />
         </div>
     );
