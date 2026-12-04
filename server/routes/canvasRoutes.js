@@ -342,7 +342,7 @@ router.post('/submit', upload.array('files'), async (req, res) => {
 
         return res.json({ success: true, submission: submissionResponse });
     } catch (error) {
-        console.error('Error in /api/submit: ', error);
+        console.error('Error in /api/canvas/submit: ', error);
         return res.status(500).json({ error: error.message || 'Failed to submit assignment.' });
     }
 });
