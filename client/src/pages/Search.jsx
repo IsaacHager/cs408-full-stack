@@ -11,6 +11,8 @@ function Search() {
   const { user } = useUser();
   const navigate = useNavigate();
   const [draftModalAssignment, setDraftModalAssignment] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   const handleDraftClick = (e, row) => {
     e.stopPropagation();
@@ -109,80 +111,76 @@ function Search() {
       },
     },
   ];
-  {
-    const [rows, setRows] = useState([]);
-    const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-      const fetchCanvasData = async () => {
-        try {
-          const [assignmentsRes, draftsRes] = await Promise.all([
-            fetch(`/api/canvas/assignments?userId=${user.id}`),
-            fetch(`/api/draft?userId=${user.id}`)
-          ]);
+  useEffect(() => {
+    const fetchCanvasData = async () => {
+      try {
+        const [assignmentsRes, draftsRes] = await Promise.all([
+          fetch(`/api/canvas/assignments?userId=${user.id}`),
+          fetch(`/api/draft?userId=${user.id}`)
+        ]);
 
-          const assignmentsData = await assignmentsRes.json();
-          const draftsData = await draftsRes.json();
+        const assignmentsData = await assignmentsRes.json();
+        const draftsData = await draftsRes.json();
 
-          const draftsArray = draftsData.data;
+        const draftsArray = draftsData.data;
 
-          const draftMap = new Map();
-          if (Array.isArray(draftsArray)) {
-            draftsArray.forEach((draft) => {
-              draftMap.set(String(draft.canvasAssignmentId), draft);
-            });
-          }
-
-          const mergedRows = assignmentsData.map((assignment) => {
-            const existingDraft = draftMap.get(String(assignment.id));
-            return {
-              ...assignment,
-              hasDraft: Boolean(existingDraft),
-              draftId: existingDraft?._id || null,
-            };
+        const draftMap = new Map();
+        if (Array.isArray(draftsArray)) {
+          draftsArray.forEach((draft) => {
+            draftMap.set(String(draft.canvasAssignmentId), draft);
           });
-
-          setRows(mergedRows);
-        } catch (error) {
-          console.error('Error loading Canvas data:', error);
-        } finally {
-          setLoading?.(false);
         }
-      };
-      fetchCanvasData();
-    }, [user?.id]);
 
-    if (loading) {
-      return (
-        <LoadingSpinner />
-      );
-    }
+        const mergedRows = assignmentsData.map((assignment) => {
+          const existingDraft = draftMap.get(String(assignment.id));
+          return {
+            ...assignment,
+            hasDraft: Boolean(existingDraft),
+            draftId: existingDraft?._id || null,
+          };
+        });
 
+        setRows(mergedRows);
+      } catch (error) {
+        console.error('Error loading Canvas data:', error);
+      } finally {
+        setLoading?.(false);
+      }
+    };
+    fetchCanvasData();
+  }, [user?.id]);
+
+  if (loading) {
     return (
-      <Box sx={{ p: 4, height: '90%', width: '100%' }}>
-        {/* <Typography variant="h5" gutterBottom>
+      <LoadingSpinner />
+    );
+  }
+
+  return (
+    <Box sx={{ p: 4, height: '90%', width: '100%' }}>
+      {/* <Typography variant="h5" gutterBottom>
           Canvas LMS Assignments
         </Typography> */}
 
-        <DataGrid
-          rows={rows}
-          columns={columns}
-          pageSizeOptions={[5, 10, 25]}
-          initialState={{
-            pagination: { paginationModel: { pageSize: 10 } },
-          }}
-          disableRowSelectionOnClick
-        />
-        <CreateDraftModal
-          isOpen={Boolean(draftModalAssignment)}
-          onClose={() => setDraftModalAssignment(null)}
-          assignment={draftModalAssignment}
-          userId={user?.id}
-          onDraftCreated={handleDraftCreated}
-        />
-      </Box>
-    );
-  };
+      <DataGrid
+        rows={rows}
+        columns={columns}
+        pageSizeOptions={[5, 10, 25]}
+        initialState={{
+          pagination: { paginationModel: { pageSize: 10 } },
+        }}
+        disableRowSelectionOnClick
+      />
+      <CreateDraftModal
+        isOpen={Boolean(draftModalAssignment)}
+        onClose={() => setDraftModalAssignment(null)}
+        assignment={draftModalAssignment}
+        userId={user?.id}
+        onDraftCreated={handleDraftCreated}
+      />
+    </Box>
+  );
 }
 
 export default Search;

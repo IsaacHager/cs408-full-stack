@@ -38,7 +38,7 @@ function App() {
           <Route path="/search" element={<GuardedRoute><Search /></GuardedRoute>} />
           <Route path="/all-drafts" element={<GuardedRoute><AllDrafts /></GuardedRoute>} />
           <Route path="/courses" element={<GuardedRoute><Courses /></GuardedRoute>} />
-          <Route path="/testing" element={<GuardedRoute><Testing /></GuardedRoute>} />
+          {/* <Route path="/testing" element={<GuardedRoute><Testing /></GuardedRoute>} /> */}
           <Route path="/draft/:draftId" element={<GuardedRoute><Draft /></GuardedRoute>} />
           <Route path="/pinboard" element={<GuardedRoute><Pinboard /></GuardedRoute>} />
           <Route path="/login" element={<Navigate to="/" />} />
