@@ -1,12 +1,38 @@
 import React, { useState, useEffect } from 'react';
 import { DataGrid } from '@mui/x-data-grid';
 import { Box, Chip } from '@mui/material';
+import { useNavigate } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
 import '../App.css';
 import LoadingSpinner from '../components/LoadingSpinner';
+import CreateDraftModal from '../components/CreateDraftModal';
 
 function Search() {
   const { user } = useUser();
+  const navigate = useNavigate();
+  const [draftModalAssignment, setDraftModalAssignment] = useState(null);
+
+  const handleDraftClick = (e, row) => {
+    e.stopPropagation();
+
+    if (row.hasDraft && row.draftId) {
+      navigate(`/draft/${row.draftId}`);
+    } else {
+      setDraftModalAssignment(row);
+    }
+  };
+
+  const handleDraftCreated = (assignmentId, newDraftId) => {
+    setDraftModalAssignment(null);
+    setRows((prevRows) =>
+      prevRows.map((item) =>
+        String(item.id) === String(assignmentId)
+          ? { ...item, hasDraft: true, draftId: newDraftId }
+          : item
+      )
+    );
+    navigate(`/draft/${newDraftId}`);
+  };
 
   const columns = [
     {
@@ -59,6 +85,29 @@ function Search() {
         });
       },
     },
+    {
+      field: 'actions',
+      headerName: '',
+      width: 135,
+      maxWidth: 135,
+      sortable: false,
+      filterable: false,
+      renderCell: (params) => {
+        const isDraft = Boolean(params.row.hasDraft);
+
+        return (
+          <div className="w-full h-full flex items-center justify-center">
+            <button
+              type="button"
+              className="tactile-button !w-full max-w-[140px] !h-9 !px-4 !py-1.5 !border-b-4 active:!border-b-2"
+              onClick={(e) => handleDraftClick(e, params.row)}
+            >
+              {isDraft ? 'Go to Draft' : 'New draft'}
+            </button>
+          </div>
+        );
+      },
+    },
   ];
   {
     const [rows, setRows] = useState([]);
@@ -67,19 +116,41 @@ function Search() {
     useEffect(() => {
       const fetchCanvasData = async () => {
         try {
-          const response = await fetch(`/api/canvas/assignments?userId=${user?.id}`);
+          const [assignmentsRes, draftsRes] = await Promise.all([
+            fetch(`/api/canvas/assignments?userId=${user.id}`),
+            fetch(`/api/draft?userId=${user.id}`)
+          ]);
 
-          const data = await response.json();
-          setRows(data);
+          const assignmentsData = await assignmentsRes.json();
+          const draftsData = await draftsRes.json();
+
+          const draftsArray = draftsData.data;
+
+          const draftMap = new Map();
+          if (Array.isArray(draftsArray)) {
+            draftsArray.forEach((draft) => {
+              draftMap.set(String(draft.canvasAssignmentId), draft);
+            });
+          }
+
+          const mergedRows = assignmentsData.map((assignment) => {
+            const existingDraft = draftMap.get(String(assignment.id));
+            return {
+              ...assignment,
+              hasDraft: Boolean(existingDraft),
+              draftId: existingDraft?._id || null,
+            };
+          });
+
+          setRows(mergedRows);
         } catch (error) {
           console.error('Error loading Canvas data:', error);
         } finally {
           setLoading?.(false);
         }
       };
-
       fetchCanvasData();
-    }, []);
+    }, [user?.id]);
 
     if (loading) {
       return (
@@ -101,6 +172,13 @@ function Search() {
             pagination: { paginationModel: { pageSize: 10 } },
           }}
           disableRowSelectionOnClick
+        />
+        <CreateDraftModal
+          isOpen={Boolean(draftModalAssignment)}
+          onClose={() => setDraftModalAssignment(null)}
+          assignment={draftModalAssignment}
+          userId={user?.id}
+          onDraftCreated={handleDraftCreated}
         />
       </Box>
     );
