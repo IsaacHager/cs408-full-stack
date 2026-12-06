@@ -5,6 +5,7 @@ const taskItemSchema = new mongoose.Schema({
     parentId: { type: mongoose.Schema.Types.ObjectId },
     timeMinutes: { type: Number },
     isCompleted: { type: Boolean, default: false },
+    priority: { type: Number, default: 0 },
     createdAt: { type: Date, default: Date.now }
 });
 
@@ -48,7 +49,8 @@ const draftSchema = new mongoose.Schema({
         default: 'draft'
     },
     files: [fileSchema],
-    todos: [taskItemSchema]
+    todos: [taskItemSchema],
+    priority: { type: Number, default: 0 },
 },
     {
         timestamps: true

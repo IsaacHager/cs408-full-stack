@@ -4,8 +4,17 @@ import ToDoTask from './ToDoTask';
 import EditTaskModal from './EditTaskModal';
 import LoadingSpinner from './LoadingSpinner';
 
-function ToDoBar({ params }) {
-    const [todos, setTodos] = useState([]);
+function ToDoBar({ params = {} }) {
+    const {
+        draftId: paramDraftId,
+        draft: paramDraft,
+        showHeader = true,
+        onTaskChanged,
+    } = params;
+
+    const draftId = paramDraftId || paramDraft?._id;
+
+    const [todos, setTodos] = useState(paramDraft?.todos || []);
     const [collapsedTasks, setCollapsedTasks] = useState({});
     const [editTask, setEditTask] = useState(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -13,14 +22,21 @@ function ToDoBar({ params }) {
     const [refreshTasks, setRefreshTasks] = useState(0);
     const { user } = useUser();
 
-    const { draftId } = params;
+    useEffect(() => {
+        if (paramDraft) {
+            setTodos(paramDraft.todos || []);
+        }
+    }, [paramDraft]);
 
     async function handleCloseModal() {
         setLoading(true);
         setIsModalOpen(false);
         setRefreshTasks(prev => prev + 1);
+        onTaskChanged?.();
         setEditTask(null);
         setLoading(false);
+
+        console.log(`Task order: ${parentTasks.map((t) => t.task).join(', ')}`);
     }
 
     const toggleCollapse = (taskId) => {
@@ -33,8 +49,11 @@ function ToDoBar({ params }) {
     async function handleToggleTask(taskId, isCompleted) {
         if (!draftId || !user?.id) return;
 
+        setTodos((prev) =>
+            prev.map((t) => (t._id === taskId ? { ...t, isCompleted } : t))
+        );
+
         try {
-            setLoading(true);
             const response = await fetch(
                 `/api/draft/${draftId}/todos/${taskId}?userId=${user.id}`,
                 {
@@ -51,10 +70,13 @@ function ToDoBar({ params }) {
             }
 
             setRefreshTasks(prev => prev + 1);
-            setLoading(false);
+            onTaskChanged?.();
 
         } catch (error) {
             console.error('Error toggling task:', error);
+            setTodos((prev) =>
+                prev.map((t) => (t._id === taskId ? { ...t, isCompleted: !isCompleted } : t))
+            );
         }
     }
 
@@ -90,6 +112,7 @@ function ToDoBar({ params }) {
             await Promise.all(deletePromises);
 
             setRefreshTasks(prev => prev + 1);
+            onTaskChanged?.();
             setLoading(false);
 
         } catch (error) {
@@ -107,10 +130,12 @@ function ToDoBar({ params }) {
         setIsModalOpen(true);
     }
 
-    const parentTasks = todos?.filter((t) => !t.parentId);
+    const parentTasks = todos
+        ?.filter((t) => !t.parentId)
+        .sort((a, b) => b.priority - a.priority || new Date(a.createdAt) - new Date(b.createdAt));
 
     useEffect(() => {
-        if (!user?.id || !draftId) return;
+        if (paramDraft || !user?.id || !draftId) return;
 
         const fetchTodos = async () => {
             try {
@@ -130,30 +155,39 @@ function ToDoBar({ params }) {
     }, [draftId, refreshTasks]);
 
     return (
-        <aside className="bg-slate-400 border-2 border-slate-600 p-2 w-full h-full space-y-2 overflow-scroll">
-            <div className="flex flex-row justify-between">
-                ToDo: {todos?.length || 0} Task{todos?.length === 1 ? '' : 's' || 's'}
-                <button
-                    onClick={handleAddTask}
-                    className="tactile-button !w-6 !h-6 pb-1"
-                >
-                    +
-                </button>
-            </div>
-            <ul className="divide-y divide-slate-300 bg-slate-200 mt-2">
-                {parentTasks?.map((task, index) => (
-                    <ToDoTask
-                        key={task._id || index}
-                        task={task}
-                        allTasks={todos}
-                        toggleCollapse={toggleCollapse}
-                        collapsedTasks={collapsedTasks}
-                        handleToggleTask={handleToggleTask}
-                        handleEditTask={handleEditTask}
-                        handleDeleteTask={handleDeleteTask}
-                    />
-                ))}
-            </ul>
+        <aside className={`bg-slate-600 w-full h-full overflow-y-auto ${showHeader ? 'border-2 border-slate-600 p-2 space-y-2' : 'p-0'}`}>
+            {showHeader && (
+                <div className="flex flex-row justify-between text-slate-100">
+                    ToDo: {todos?.length || 0} Task{todos?.length === 1 ? '' : 's' || 's'}
+                    <button
+                        onClick={handleAddTask}
+                        className="tactile-button !w-6 !h-6 pb-1"
+                    >
+                        +
+                    </button>
+                </div>
+            )}
+
+            {parentTasks.length > 0 ? (
+                <ul className={`min-w-0 divide-y divide-slate-700 bg-slate-800 ${showHeader ? 'mt-2' : ''}`}>
+                    {parentTasks?.map((task, index) => (
+                        <ToDoTask
+                            key={task._id || index}
+                            task={task}
+                            allTasks={todos}
+                            toggleCollapse={toggleCollapse}
+                            collapsedTasks={collapsedTasks}
+                            handleToggleTask={handleToggleTask}
+                            handleEditTask={handleEditTask}
+                            handleDeleteTask={handleDeleteTask}
+                        />
+                    ))}
+                </ul>
+            ) : (
+                <p className="px-3 py-2 text-sm italic text-slate-300 bg-slate-700/50">
+                    No tasks
+                </p>
+            )}
             {loading &&
                 <LoadingSpinner />
             }

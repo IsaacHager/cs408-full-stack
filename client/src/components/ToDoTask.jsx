@@ -1,8 +1,19 @@
 import XButton from './XButton';
 
-function ToDoTask({ task, allTasks, toggleCollapse, collapsedTasks, handleToggleTask, handleEditTask, handleDeleteTask }) {
+function ToDoTask({
+    task,
+    allTasks,
+    toggleCollapse,
+    collapsedTasks,
+    handleToggleTask,
+    handleEditTask,
+    handleDeleteTask,
+    depth = 0
+}) {
     const isCollapsed = Boolean(collapsedTasks[task._id]);
-    const subtasks = allTasks?.filter((t) => t.parentId && String(t.parentId) === String(task._id));
+    const subtasks = allTasks
+        ?.filter((t) => t.parentId && String(t.parentId) === String(task._id))
+        .sort((a, b) => b.priority - a.priority || new Date(a.createdAt) - new Date(b.createdAt));
     const hasSubtasks = subtasks.length > 0;
 
     const getTaskTotalTime = (task, allTasks) => {
@@ -16,25 +27,31 @@ function ToDoTask({ task, allTasks, toggleCollapse, collapsedTasks, handleToggle
 
         return children.reduce(
             (sum, child) => sum + getTaskTotalTime(child, allTasks),
-            task.timeMinutes
+            Number(task.timeMinutes) || 0
         );
     };
 
-    const taskTotaltime = getTaskTotalTime(task, allTasks);
+    const taskTotalTime = getTaskTotalTime(task, allTasks);
 
     return (
-        <li className="flex flex-col text-sm text-slate-800 hover:bg-slate-200/50 transition-colors">
-            <div className="flex flex-row justify-between items-center p-3">
-                <div className="flex flex-row items-center w-full min-w-0 overflow-hidden">
+        <li className="flex flex-col min-w-0 text-sm text-slate-200">
+            <div
+                style={{ paddingLeft: `${12 + depth * 20}px` }}
+                className="flex items-center min-w-0 justify-between pr-3 py-2 hover:bg-slate-800/60 transition-colors"
+            >
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                    {depth > 0 && (
+                        <span className="text-slate-500 text-xs shrink-0">↳</span>
+                    )}
+
                     {hasSubtasks && (
                         <button
                             type="button"
                             onClick={() => toggleCollapse(task._id)}
-                            className="p-1 text-slate-600 hover:text-slate-900 transition-transform -ml-2"
+                            className="text-slate-400 hover:text-white transition-transform shrink-0"
                         >
                             <svg
-                                className={`w-4 h-4 transition-transform duration-150 ${isCollapsed ? '-rotate-90' : 'rotate-0'
-                                    }`}
+                                className={`w-3.5 h-3.5 transition-transform duration-150 ${isCollapsed ? '-rotate-90' : 'rotate-0'}`}
                                 fill="none"
                                 stroke="currentColor"
                                 viewBox="0 0 24 24"
@@ -48,47 +65,53 @@ function ToDoTask({ task, allTasks, toggleCollapse, collapsedTasks, handleToggle
                             </svg>
                         </button>
                     )}
-                    <div className="flex items-center space-x-3 min-w-0 flex-1">
-                        <input
-                            type="checkbox"
-                            checked={task.isCompleted || false}
-                            onChange={(e) => handleToggleTask(task._id, e.target.checked)}
-                            className="h-4 w-4 rounded border-slate-400 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
-                        />
-                        <button className="font-medium text-slate-800 truncate min-w-0" onClick={() => handleEditTask(task)}>
-                            {task.task || 'Untitled Task'}
-                        </button>
-                        {taskTotaltime > 0 &&
-                            <p className="text-xs text-slate-600 shrink-0">
-                                {String(taskTotaltime)} mins
-                            </p>
-                        }
-                    </div>
+
+                    <input
+                        type="checkbox"
+                        checked={task.isCompleted || false}
+                        onChange={(e) => handleToggleTask(task._id, e.target.checked)}
+                        className="h-3.5 w-3.5 border-slate-500 text-sky-500 cursor-pointer shrink-0"
+                    />
+
+                    <button
+                        type="button"
+                        onClick={() => handleEditTask(task)}
+                        className={`text-left truncate flex-1 min-w-0 hover:text-white ${task.isCompleted ? 'line-through text-slate-400' : ''}`}
+                    >
+                        {task.task || 'Untitled Task'}
+                    </button>
+
+                    {taskTotalTime > 0 && (
+                        <span className="text-xs text-slate-400 shrink-0">
+                            ({taskTotalTime} mins)
+                        </span>
+                    )}
                 </div>
-                <XButton tag="Delete Task" onClick={() => handleDeleteTask(task._id)} />
+
+                <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <XButton tag="Delete Task" onClick={() => handleDeleteTask(task._id)} />
+                </div>
             </div>
+
             {hasSubtasks && !isCollapsed && (
-                <ul className="pl-3 divide-y divide-slate-300 bg-slate-400">
+                <ul className="flex min-w-0 flex-col divide-y divide-slate-700/60">
                     {subtasks.map((subtask, subIndex) => (
-                        <div
+                        <ToDoTask
                             key={subtask._id || subIndex}
-                            className="bg-slate-200"
-                        >
-                            <ToDoTask
-                                task={subtask}
-                                allTasks={allTasks}
-                                toggleCollapse={toggleCollapse}
-                                collapsedTasks={collapsedTasks}
-                                handleToggleTask={handleToggleTask}
-                                handleEditTask={handleEditTask}
-                                handleDeleteTask={handleDeleteTask}
-                            />
-                        </div>
+                            task={subtask}
+                            allTasks={allTasks}
+                            toggleCollapse={toggleCollapse}
+                            collapsedTasks={collapsedTasks}
+                            handleToggleTask={handleToggleTask}
+                            handleEditTask={handleEditTask}
+                            handleDeleteTask={handleDeleteTask}
+                            depth={depth + 1}
+                        />
                     ))}
                 </ul>
             )}
         </li>
-    )
+    );
 }
 
-export default ToDoTask
+export default ToDoTask;

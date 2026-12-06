@@ -3,12 +3,14 @@ import { Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material
 
 function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated }) {
   const [title, setTitle] = useState('');
+  const [priority, setPriority] = useState(0);
   const [files, setFiles] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (assignment) {
       setTitle(assignment.name || '');
+      setPriority(0);
       setFiles([]);
     }
   }, [assignment, isOpen]);
@@ -29,7 +31,6 @@ function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated 
 
     setSubmitting(true);
     try {
-      // 1. Create the base draft
       const createRes = await fetch('/api/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -38,6 +39,7 @@ function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated 
           canvasCourseId: String(assignment.course_id),
           title: title.trim() || assignment.name,
           userId,
+          priority: Number(priority) || 0,
         }),
       });
 
@@ -88,7 +90,6 @@ function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated 
         </DialogTitle>
 
         <DialogContent className="flex flex-col gap-y-5 !pt-5">
-          {/* Draft Title */}
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1">
               Draft Title
@@ -102,7 +103,19 @@ function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated 
             />
           </div>
 
-          {/* Initial Files */}
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-1">
+                Priority
+            </label>
+            <input
+                type="number"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-700 border border-slate-600 text-slate-100 focus:outline-none focus:border-slate-400"
+                required
+            />
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1">
               Attach Initial Files
