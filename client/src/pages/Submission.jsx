@@ -130,7 +130,7 @@ function Submission() {
             const newEntries = filesArray
                 .filter((file) => !existingNames.has(file.name))
                 .map((file) => ({
-                    fileId: `upload-${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
+                    fileId: `upload-${file.name}-${file.lastModified}`,
                     name: file.name,
                     file,
                     source: 'upload',
