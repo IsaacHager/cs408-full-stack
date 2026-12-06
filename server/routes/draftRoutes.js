@@ -28,7 +28,7 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
     try {
-        const { canvasAssignmentId, canvasCourseId, title, userId } = req.body;
+        const { canvasAssignmentId, canvasCourseId, title, userId, priority } = req.body;
 
         if (!userId) {
             return res.status(400).json({ error: 'User ID required' });
@@ -41,7 +41,7 @@ router.post('/', async (req, res) => {
             title: title || `New Draft ${canvasAssignmentId}`,
             todos: [],
             files: [],
-            priority: 0,
+            priority: priority !== undefined ? Number(priority) : 0,
         });
 
         return res.status(200).json({

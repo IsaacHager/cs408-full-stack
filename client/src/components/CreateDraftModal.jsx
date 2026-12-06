@@ -48,7 +48,7 @@ function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated 
         throw new Error(createdData.error || 'Failed to create draft');
       }
 
-      const newDraftId = createdData._id || createdData.draft?._id || createdData.data?._id;
+      const newDraftId = createdData.data?._id;
 
       // 2. Upload all files in parallel
       if (files.length > 0) {
@@ -57,7 +57,7 @@ function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated 
             const formData = new FormData();
             formData.append('file', file);
             return fetch(`/api/draft/${newDraftId}/files?userId=${userId}`, {
-              method: 'PUT',
+              method: 'POST',
               body: formData,
             });
           })
