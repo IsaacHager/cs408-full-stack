@@ -69,7 +69,7 @@ function FilePreview({ params }) {
                         <Markdown>{textContent}</Markdown>
                     </div>
                 ) : (
-                    <pre className="p-6 font-mono text-sm whitespace-pre-wrap">{textContent}</pre>
+                    <pre className="p-6 font-mono text-sm whitespace-pre-wrap text-slate-900">{textContent}</pre>
                 )}
             </div>
         );
