@@ -10,8 +10,12 @@ function AllDrafts() {
     const [loading, setLoading] = useState(false);
     const { user } = useUser();
 
-    const activeDrafts = drafts.filter(d => d.status === 'draft');
-    const submittedDrafts = drafts.filter(d => d.status !== 'draft');
+    const activeDrafts = drafts
+        .filter(d => d.status === 'draft')
+        .sort((a, b) => b.priority - a.priority);
+    const submittedDrafts = drafts
+        .filter(d => d.status !== 'draft')
+        .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
 
     useEffect(() => {
         const fetchDrafts = async () => {

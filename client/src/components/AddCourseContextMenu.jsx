@@ -13,7 +13,7 @@ function AddCourseContextMenu({ x, y, visible, onClose, callback }) {
         const response = await fetch('/api/canvas/favorites', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contextUserId: user?.id, courseIds: [courseId]})
+            body: JSON.stringify({ userId: user?.id, courseIds: [courseId]})
         });
         if (!response.ok) {
             console.error("Failed to add course to favorites.");
@@ -29,13 +29,7 @@ function AddCourseContextMenu({ x, y, visible, onClose, callback }) {
         const loadAllUserCourses = async () => {
             setLoading(true);
             try {
-                const response = await fetch(`/api/all-courses`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ userId: user.id })
-                });
+                const response = await fetch(`/api/canvas/courses?userId=${user.id}`);
 
                 if (response.ok) {
                     const data = await response.json();
