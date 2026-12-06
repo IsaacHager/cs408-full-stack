@@ -13,6 +13,7 @@ import AllDrafts from './pages/AllDrafts.jsx'
 import Draft from './pages/Draft.jsx'
 import TodoList from './pages/ToDoList.jsx'
 import Pinboard from './pages/Pinboard.jsx'
+import Submission from './pages/Submission.jsx'
 import LoadingSpinner from './components/LoadingSpinner.jsx';
 import GuardedRoute from './components/GuardedRoute.jsx'
 
@@ -43,6 +44,7 @@ function App() {
           <Route path="/todo" element={<GuardedRoute><TodoList /></GuardedRoute>} />
           <Route path="/draft/:draftId" element={<GuardedRoute><Draft /></GuardedRoute>} />
           <Route path="/pinboard" element={<GuardedRoute><Pinboard /></GuardedRoute>} />
+          <Route path="/submission" element={<GuardedRoute><Submission /></GuardedRoute>} />
           <Route path="/login" element={<Navigate to="/" />} />
           <Route path="/signup" element={<Navigate to="/" />} />
         </Route>

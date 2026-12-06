@@ -49,13 +49,19 @@ function Search() {
       flex: 1,
       minWidth: 150,
       renderCell: (params) => (
-        <Chip label={params.value || `Course ${params.row.course_id}`} variant="outlined" size="small" />
+        <Chip
+          label={params.value || `Course ${params.row.course_id}`}
+          size="meduim"
+          className="!text-slate-200 !rounded-none"
+        />
       ),
     },
     {
       field: 'points_possible',
       headerName: 'Points',
       type: 'number',
+      align: 'left',
+      headerAlign: 'left',
       flex: 0.5,
       minWidth: 100,
       valueFormatter: (value) => (value !== null && value !== undefined ? `${value} pts` : '0 pts'),
@@ -171,6 +177,25 @@ function Search() {
           pagination: { paginationModel: { pageSize: 10 } },
         }}
         disableRowSelectionOnClick
+        className="w-full !rounded-none !border-2 !border-slate-900 !bg-slate-700 !text-slate-100
+    [&_.MuiDataGrid-columnHeader]:!bg-slate-800 [&_.MuiTablePagination-root]:!text-slate-200"
+        slotProps={{
+          columnHeaders: {
+            className: '!bg-slate-800 !text-slate-100 !font-bold !border-b-2 !border-slate-900',
+          },
+          row: {
+            className: '!bg-slate-700 hover:!bg-slate-600 !border-b !border-dashed !border-slate-500',
+          },
+          cell: {
+            className: '!border-none focus:!outline-none focus-within:!outline-none',
+          },
+          footer: {
+            className: '!bg-slate-800 !text-slate-200 !border-t-2 !border-slate-900',
+          },
+          baseIconButton: {
+            className: '!text-slate-200 hover:!bg-slate-700',
+          },
+        }}
       />
       <CreateDraftModal
         isOpen={Boolean(draftModalAssignment)}

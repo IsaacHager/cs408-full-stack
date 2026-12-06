@@ -1,8 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const mongoose = require('mongoose');
-const { makeAPIGetRequest, makeAPIPostRequest, makeAPIDeleteRequest, getCanvasDomain } = require('../../utils/canvasAPIInterface');
+const multer = require('multer');
+const fs = require('fs/promises');
+const path = require('path');
+const { makeAPIGetRequest, makeAPIPostRequest, makeAPIDeleteRequest, getCanvasDomain, uploadFileToCanvas, } = require('../../utils/canvasAPIInterface');
 const { encryptToken } = require('../../utils/encryption');
+
+const upload = multer({ storage: multer.memoryStorage() });
 
 router.get('/domain', async (req, res) => {
     const { userId } = req.query;
@@ -82,7 +87,7 @@ router.get('/courses', async (req, res) => {
     }
 
     try {
-        const courses = await makeAPIGetRequest(userId, '/api/v1//courses?include[]=term');
+        const courses = await makeAPIGetRequest(userId, '/api/v1/courses?include[]=term');
 
         const accessibleCourses = courses.filter(course => {
             if (course.access_restricted_by_date === true) return false;
@@ -111,7 +116,7 @@ router.get('/courses', async (req, res) => {
 
         return res.json(accessibleCourses);
     } catch (error) {
-        console.error('Error in /api/all-courses: ', error);
+        console.error('Error in /api/canvas/courses: ', error);
         res.status(500).json({ error: 'Failed to load course data.' });
     }
 });
@@ -135,7 +140,7 @@ router.get('/assignments', async (req, res) => {
         });
 
         const assignmentsPromises = courses.map(course =>
-            makeAPIGetRequest(userId, `/api/v1/courses/${course.id}/assignments?exclude_response_fields[]=description&include[]=submission&include[]=assignment_visibility`)
+            makeAPIGetRequest(userId, `/api/v1/courses/${course.id}/assignments?exclude_response_fields[]=description&include[]=submission`)
         );
 
         const assignmentsArrays = await Promise.all(assignmentsPromises);
@@ -295,6 +300,50 @@ router.post('/connect', async (req, res) => {
         }
         console.error('Canvas connection error:', error.message);
         return res.status(500).json({ error: 'Failed to verify or connect Canvas token.' });
+    }
+});
+
+router.post('/submit', upload.array('files'), async (req, res) => {
+    const { userId, courseId, assignmentId, comment } = req.body;
+    const files = req.files || [];
+
+    if (!userId || !courseId || !assignmentId) {
+        return res.status(400).json({ error: 'Missing required parameters.' });
+    }
+
+    if (files.length === 0) {
+        return res.status(400).json({ error: 'At least one file is required to submit.' });
+    }
+
+    try {
+        const canvasFileIds = await Promise.all(
+            files.map((file) =>
+                uploadFileToCanvas(userId, courseId, assignmentId, {
+                    buffer: file.buffer,
+                    fileName: file.originalname,
+                    contentType: file.mimetype,
+                })
+            )
+        );
+
+        const submissionPayload = {
+            submission: {
+                submission_type: 'online_upload',
+                file_ids: canvasFileIds,
+            },
+            ...(comment ? { comment: { text_comment: comment } } : {}),
+        };
+
+        const submissionResponse = await makeAPIPostRequest(
+            userId,
+            `/api/v1/courses/${courseId}/assignments/${assignmentId}/submissions`,
+            submissionPayload
+        );
+
+        return res.json({ success: true, submission: submissionResponse });
+    } catch (error) {
+        console.error('Error in /api/canvas/submit: ', error);
+        return res.status(500).json({ error: error.message || 'Failed to submit assignment.' });
     }
 });
 
