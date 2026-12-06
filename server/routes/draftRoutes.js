@@ -40,7 +40,8 @@ router.post('/', async (req, res) => {
             canvasCourseId,
             title: title || `New Draft ${canvasAssignmentId}`,
             todos: [],
-            files: []
+            files: [],
+            priority: 0,
         });
 
         return res.status(200).json({
@@ -80,7 +81,7 @@ router.put('/:draftId', async (req, res) => {
     try {
         const { draftId } = req.params;
         const { userId } = req.query;
-        const { title, assignment } = req.body;
+        const { title, assignment, priority } = req.body;
 
         if (!userId) {
             return res.status(400).json({ error: 'User ID required' });
@@ -94,6 +95,10 @@ router.put('/:draftId', async (req, res) => {
 
         if (assignment !== undefined && assignment !== null) {
             updateFields.canvasAssignmentId = assignment;
+        }
+
+        if (priority !== undefined && priority !== null) {
+            updateFields.priority = priority;
         }
 
         if (Object.keys(updateFields).length === 0) {
@@ -182,7 +187,7 @@ router.post('/:draftId/todos', async (req, res) => {
     try {
         const { draftId } = req.params;
         const { userId } = req.query;
-        const { task, parentId, timeMinutes } = req.body;
+        const { task, parentId, timeMinutes, priority } = req.body;
 
         if (!userId) {
             return res.status(400).json({ error: 'User ID required' });
@@ -200,6 +205,7 @@ router.post('/:draftId/todos', async (req, res) => {
                         task,
                         parentId,
                         timeMinutes: Number(timeMinutes) || 0,
+                        priority: Number(priority) || 0
                     }
                 },
             },
@@ -220,7 +226,7 @@ router.put('/:draftId/todos/:taskId', async (req, res) => {
     try {
         const { draftId, taskId } = req.params;
         const { userId } = req.query;
-        const { task, parentId, timeMinutes, isCompleted } = req.body;
+        const { task, parentId, timeMinutes, isCompleted, priority } = req.body;
 
 
         if (!userId) {
@@ -241,7 +247,7 @@ router.put('/:draftId/todos/:taskId', async (req, res) => {
         if (parentId !== undefined && parentId !== null) todo.parentId = parentId;
         if (timeMinutes !== undefined && timeMinutes !== null) todo.timeMinutes = Number(timeMinutes) || 0;
         if (isCompleted !== undefined && isCompleted !== null) todo.isCompleted = isCompleted;
-
+        if (priority !== undefined && priority !== null) todo.priority = Number(priority) || 0;
         await draft.save();
 
         return res.status(200).json({ data: draft });

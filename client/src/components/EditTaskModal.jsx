@@ -7,6 +7,7 @@ export default function EditTaskModal({ task, draftId, parentId, isOpen, onClose
     const [error, setError] = useState(null);
     const [taskName, setTaskName] = useState(task?.task || '');
     const [timeMinutes, setTimeMinutes] = useState(task?.timeMinutes || 0);
+    const [priority, setPriority] = useState(task?.priority || 0);
     const [isCompleted, setIsCompleted] = useState(task?.isCompleted || false);
     const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -37,6 +38,7 @@ export default function EditTaskModal({ task, draftId, parentId, isOpen, onClose
                         task: taskName,
                         timeMinutes,
                         parentId,
+                        priority,
                     }),
                 });
             } else {
@@ -48,6 +50,7 @@ export default function EditTaskModal({ task, draftId, parentId, isOpen, onClose
                         timeMinutes,
                         parentId,
                         isCompleted,
+                        priority,
                     }),
                 });
             }
@@ -71,6 +74,7 @@ export default function EditTaskModal({ task, draftId, parentId, isOpen, onClose
             setTaskName(task?.task || '');
             setTimeMinutes(task?.timeMinutes || 0);
             setIsCompleted(Boolean(task?.isCompleted));
+            setPriority(task?.priority || 0);
             setError(null);
         }
     }, [task, isOpen]);
@@ -120,6 +124,19 @@ export default function EditTaskModal({ task, draftId, parentId, isOpen, onClose
                             type="text"
                             value={timeMinutes}
                             onChange={(e) => setTimeMinutes(e.target.value)}
+                            placeholder="0"
+                            className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                            Priority
+                        </label>
+                        <input
+                            type="text"
+                            value={priority}
+                            onChange={(e) => setPriority(e.target.value)}
                             placeholder="0"
                             className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500"
                         />
