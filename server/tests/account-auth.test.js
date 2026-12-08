@@ -10,6 +10,11 @@ beforeAll(async () => {
   await connectTestDb();
 });
 
+// Silence console.error logs so passing tests dont cause clutter
+beforeEach(() => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+});
+
 afterEach(async () => {
   await clearTestDb();
   jest.restoreAllMocks();
@@ -148,36 +153,24 @@ describe('Account, Authentication & External LMS Credentials', () => {
     const userB = { username: 'victim_user-02', password: 'securePassword123' };
     const agentB = request.agent(app);
     await agentB.post('/api/auth/signup').send(userB).expect(201);
-    const loginBRes = await agentB.post('/api/auth/login').send(userB).expect(200);
-    const userBId = loginBRes.body.id;
+    await agentB.post('/api/auth/login').send(userB).expect(200);
 
     // 1. Unauthenticated attempt to connect Canvas credentials -> 401 Unauthorized
     const unauthConnectRes = await request(app)
       .post('/api/canvas/connect')
       .send({
-        userId: userAId,
         canvasDomain: 'canvas.boisestate.edu',
         canvasToken: 'secret-token',
       });
     expect(unauthConnectRes.status).toBe(401);
 
-    // 2. Authenticated cross-user spoofing (User A sends User B's userId) -> 401 Unauthorized
-    const crossUserSpoofRes = await agentA
-      .post('/api/canvas/connect')
-      .send({
-        userId: userBId,
-        canvasDomain: 'canvas.boisestate.edu',
-        canvasToken: 'attacker-token',
-      });
-    expect(crossUserSpoofRes.status).toBe(401);
-
-    // 3. Missing required fields -> 400 Bad Request
+    // 2. Missing required fields -> 400 Bad Request
     const missingFieldsRes = await agentA
       .post('/api/canvas/connect')
       .send({ canvasDomain: 'canvas.boisestate.edu' });
     expect(missingFieldsRes.status).toBe(400);
 
-    // 4. Invalid external LMS token (upstream 401) -> 401 Unauthorized, state remains unlinked
+    // 3. Invalid external LMS token (upstream 401) -> 401 Unauthorized, state remains unlinked
     global.fetch = jest.fn().mockResolvedValueOnce({
       ok: false,
       status: 401,
@@ -194,7 +187,7 @@ describe('Account, Authentication & External LMS Credentials', () => {
     const syncAfterFail = await agentA.get('/api/auth/sync').expect(200);
     expect(syncAfterFail.body.hasCanvasToken).toBe(false);
 
-    // 5. Unreachable / timed-out external LMS -> 504 Gateway Timeout
+    // 4. Unreachable / timed-out external LMS -> 504 Gateway Timeout
     const timeoutError = new Error('The operation was aborted due to timeout');
     timeoutError.name = 'TimeoutError';
     global.fetch = jest.fn().mockRejectedValueOnce(timeoutError);
@@ -207,7 +200,7 @@ describe('Account, Authentication & External LMS Credentials', () => {
       });
     expect(timeoutRes.status).toBe(504);
 
-    // 6. Valid LMS verification (relying on session cookie, omitting body userId) -> 200 OK
+    // 5. Valid LMS verification (relying on session cookie, omitting body userId) -> 200 OK
     global.fetch = jest.fn().mockResolvedValueOnce({
       ok: true,
       status: 200,

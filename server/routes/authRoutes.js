@@ -6,6 +6,7 @@ const mongoose = require('mongoose');const {
     DuplicateUserError,
     ValidationError,
     InvalidCredentialsError,
+    UnauthorizedError,
 } = require('../../utils/authentication');
 
 router.post('/login', async (req, res) => {
@@ -58,7 +59,7 @@ router.get('/sync', async (req, res) => {
         const userId = req.cookies?.userId;
 
         if (!userId) {
-            return res.status(401).json({ error: 'Unauthorized: No active session.' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
         const db = mongoose.connection.db;
@@ -83,8 +84,10 @@ router.get('/sync', async (req, res) => {
             canvasDomain: resolvedUser.canvasDomain || null,
         });
     } catch (error) {
-        console.error('User sync error:', error);
-        return res.status(500).json({ error: 'Failed to sync user record' });
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        }
+        return res.status(500).json({ error: error.message });
     }
 });
 

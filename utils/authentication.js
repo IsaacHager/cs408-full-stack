@@ -8,6 +8,13 @@ class DuplicateUserError extends Error {
     }
 }
 
+class UserNotFoundError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'UserNotFoundError';
+    }
+}
+
 class ValidationError extends Error {
     constructor(message) {
         super(message);
@@ -20,6 +27,25 @@ class InvalidCredentialsError extends Error {
         super(message);
         this.name = 'InvalidCredentialsError';
     }
+}
+
+class UnauthorizedError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'UnauthorizedError';
+    }
+}
+
+async function findUserById(userId) {
+    if (!userId) {
+        throw new ValidationError('Missing user ID.');
+    }
+    const db = mongoose.connection.db;
+    const userInDb = await db.collection('users').findOne({ userId });
+    if (!userInDb) {
+        throw new UserNotFoundError('User not in database.')
+    }
+    return userInDb;
 }
 
 function validateCredentials(username, password) {
@@ -82,4 +108,4 @@ async function signup(username, password) {
 
     await db.collection('users').insertOne(newUser);
 }
-module.exports = { login, signup, DuplicateUserError, ValidationError, InvalidCredentialsError };
+module.exports = { login, signup, findUserById, DuplicateUserError, UserNotFoundError, ValidationError, InvalidCredentialsError, UnauthorizedError };

@@ -4,13 +4,14 @@ const Draft = require('../drafts/draft')
 const mongoose = require('mongoose');
 const draftController = require('../drafts/draftController');
 const upload = require('../drafts/fileUploadMiddleware');
+const { ValidationError, UserNotFoundError, UnauthorizedError } = require('../../utils/authentication');
 
 router.get('/', async (req, res) => {
     try {
-        const userId = req.query.userId;
+        const userId = req.cookies?.userId;
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
         const drafts = (await Draft.find({ userId }));
@@ -21,17 +22,32 @@ router.get('/', async (req, res) => {
         });
 
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
-
 });
 
 router.post('/', async (req, res) => {
     try {
-        const { canvasAssignmentId, canvasCourseId, title, userId, priority } = req.body;
+        const userId = req.cookies?.userId;
+        const { canvasAssignmentId, canvasCourseId, title, priority, status } = req.body;
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
+        if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
+            throw new ValidationError('Draft title cannot be empty.');
+        }
+
+        if (priority !== undefined && (typeof priority !== 'number' || priority < 0)) {
+            throw new ValidationError('Priority must be a positive number.');
+        }
+
+        if (status !== undefined && (typeof status !== 'string' || (status !== 'draft' && status !== 'completed' && status !== 'graded'))) {
+            throw new ValidationError('Unrecognized status.');
         }
 
         const draft = await Draft.create({
@@ -42,26 +58,31 @@ router.post('/', async (req, res) => {
             todos: [],
             files: [],
             priority: priority !== undefined ? Number(priority) : 0,
+            status: status !== undefined ? status : 'draft',
         });
 
-        return res.status(200).json({
+        return res.status(201).json({
             data: draft
         });
 
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        } else if (error instanceof ValidationError) {
+            return res.status(400).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
-
 });
 
 
 router.get('/:draftId', async (req, res) => {
     try {
-        const { userId } = req.query;
+        const userId = req.cookies?.userId;
         const { draftId } = req.params;
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
         const draft = (await Draft.findOne({ _id: draftId, userId }));
@@ -73,23 +94,26 @@ router.get('/:draftId', async (req, res) => {
         return res.status(200).json(draft);
 
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
 });
 
 router.put('/:draftId', async (req, res) => {
     try {
+        const userId = req.cookies?.userId;
         const { draftId } = req.params;
-        const { userId } = req.query;
-        const { title, assignment, priority } = req.body;
+        const { title, assignment, priority, status } = req.body;
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
         const updateFields = {};
 
-        if (title !== undefined && title !== null) {
+        if (title !== undefined && title !== null && (typeof title === 'string' && title.trim())) {
             updateFields.title = title;
         }
 
@@ -97,8 +121,12 @@ router.put('/:draftId', async (req, res) => {
             updateFields.canvasAssignmentId = assignment;
         }
 
-        if (priority !== undefined && priority !== null) {
+        if (priority !== undefined && priority !== null && (typeof priority === 'number' && priority >= 0)) {
             updateFields.priority = priority;
+        }
+
+        if (status !== undefined && status !== null) {
+            updateFields.status = status;
         }
 
         if (Object.keys(updateFields).length === 0) {
@@ -117,6 +145,9 @@ router.put('/:draftId', async (req, res) => {
 
         return res.status(200).json({ success: true, data: draft });
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
 });
@@ -124,14 +155,14 @@ router.put('/:draftId', async (req, res) => {
 
 router.delete('/:draftId', async (req, res) => {
     try {
-        const { userId } = req.query;
+        const userId = req.cookies?.userId;
         const { draftId } = req.params;
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
-        const draft = (await Draft.findOne({ _id: draftId, userId })); 
+        const draft = (await Draft.findOne({ _id: draftId, userId }));
 
         if (!draft) {
             return res.status(404).json({ error: 'Draft not found' });
@@ -154,18 +185,21 @@ router.delete('/:draftId', async (req, res) => {
         return res.status(200).json({ message: 'Draft deleted successfully' });
 
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
 
 });
 
 router.get('/:draftId/todos', async (req, res) => {
-     try {
-        const { userId } = req.query;
+    try {
+        const userId = req.cookies?.userId;
         const { draftId } = req.params;
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
         const draft = (await Draft.findOne({ _id: draftId, userId }));
@@ -179,22 +213,33 @@ router.get('/:draftId/todos', async (req, res) => {
         return res.status(200).json(todos);
 
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
 });
 
 router.post('/:draftId/todos', async (req, res) => {
     try {
+        const userId = req.cookies?.userId;
         const { draftId } = req.params;
-        const { userId } = req.query;
         const { task, parentId, timeMinutes, priority } = req.body;
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
-        if (!task) {
+        if (!task || (typeof task !== 'string' || !task.trim())) {
             return res.status(400).json({ error: 'Missing required parameters' });
+        }
+
+        if (timeMinutes !== undefined && (typeof timeMinutes !== 'number' || timeMinutes < 0)) {
+            throw new ValidationError('Priority must be a positive number.');
+        }
+
+        if (priority !== undefined && (typeof priority !== 'number' || priority < 0)) {
+            throw new ValidationError('Priority must be a positive number.');
         }
 
         const draft = await Draft.findOneAndUpdate(
@@ -216,21 +261,25 @@ router.post('/:draftId/todos', async (req, res) => {
             return res.status(404).json({ error: 'Draft not found' });
         }
 
-        return res.status(200).json({ success: true, data: draft });
+        return res.status(201).json({ success: true, data: draft });
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        } else if (error instanceof ValidationError) {
+            return res.status(400).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
 });
 
 router.put('/:draftId/todos/:taskId', async (req, res) => {
     try {
+        const userId = req.cookies?.userId;
         const { draftId, taskId } = req.params;
-        const { userId } = req.query;
         const { task, parentId, timeMinutes, isCompleted, priority } = req.body;
 
-
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
         const draft = await Draft.findOne({ _id: draftId, userId });
@@ -243,45 +292,65 @@ router.put('/:draftId/todos/:taskId', async (req, res) => {
             return res.status(404).json({ error: 'Task not found' });
         }
 
-        if (task !== undefined && task !== null) todo.task = task;
+        if (task !== undefined && task !== null && (typeof task === 'string' && task.trim())) todo.task = task;
         if (parentId !== undefined && parentId !== null) todo.parentId = parentId;
-        if (timeMinutes !== undefined && timeMinutes !== null) todo.timeMinutes = Number(timeMinutes) || 0;
+        if (timeMinutes !== undefined && timeMinutes !== null && typeof timeMinutes === 'number' && timeMinutes >= 0) todo.timeMinutes = Number(timeMinutes) || 0;
         if (isCompleted !== undefined && isCompleted !== null) todo.isCompleted = isCompleted;
-        if (priority !== undefined && priority !== null) todo.priority = Number(priority) || 0;
+        if (priority !== undefined && priority !== null && typeof priority === 'number' && priority >= 0) todo.priority = Number(priority) || 0;
         await draft.save();
 
         return res.status(200).json({ data: draft });
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
 });
 
 router.delete('/:draftId/todos/:taskId', async (req, res) => {
     try {
+        const userId = req.cookies?.userId;
         const { draftId, taskId } = req.params;
-        const { userId } = req.query;
-
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID required' });
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
         }
 
-        const draft = await Draft.findOneAndUpdate(
-            { _id: new mongoose.Types.ObjectId(draftId), userId },
-            {
-                $pull: {
-                    todos: { _id: new mongoose.Types.ObjectId(taskId) },
-                },
-            },
-            { new: true }
-        );
-
+        const draft = await Draft.findOne({ _id: draftId, userId });
         if (!draft) {
-            return res.status(404).json({ error: 'Draft or Task not found' });
+            return res.status(404).json({ error: 'Draft not found' });
         }
+
+        const targetTodo = draft.todos.id(taskId);
+        if (!targetTodo) {
+            return res.status(404).json({ error: 'Task not found' });
+        }
+
+        const idsToRemove = new Set([String(targetTodo._id)]);
+        let added = true;
+        while (added) {
+            added = false;
+            for (const item of draft.todos) {
+                if (
+                    item.parentId &&
+                    idsToRemove.has(String(item.parentId)) &&
+                    !idsToRemove.has(String(item._id))
+                ) {
+                    idsToRemove.add(String(item._id));
+                    added = true;
+                }
+            }
+        }
+
+        draft.todos = draft.todos.filter((item) => !idsToRemove.has(String(item._id)));
+        await draft.save();
 
         return res.status(200).json({ data: draft });
     } catch (error) {
+        if (error instanceof UnauthorizedError) {
+            return res.status(401).json({ error: error.message });
+        }
         return res.status(500).json({ error: error.message });
     }
 });
