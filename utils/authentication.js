@@ -8,17 +8,40 @@ class DuplicateUserError extends Error {
     }
 }
 
+class ValidationError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'ValidationError';
+    }
+}
+
+class InvalidCredentialsError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'InvalidCredentialsError';
+    }
+}
+
+function validateCredentials(username, password) {
+    if (typeof username !== 'string' || !/^[a-zA-Z0-9_-]{3,20}$/.test(username)) {
+        throw new ValidationError('Username must be 3–20 characters (letters, numbers, underscores, or hyphens).');
+    }
+    if (typeof password !== 'string' || password.length < 6 || password.length > 50) {
+        throw new ValidationError('Password must be 6–50 characters.');
+    }
+}
+
 async function login(username, password) {
     const db = mongoose.connection.db;
 
     const userInDb = await db.collection('users').findOne({ name: username });
 
     if (!userInDb) {
-        throw new Error(`User with username ${username} not found in the database.`);
+        throw new InvalidCredentialsError('Invalid username or password.');
     }
 
     if (!bcrypt.compareSync(password, userInDb.passwordHash)) {
-        throw new Error('Invalid password.');
+        throw new InvalidCredentialsError('Invalid username or password.');
     }
 
     return {
@@ -33,8 +56,10 @@ async function signup(username, password) {
     const db = mongoose.connection.db;
 
     if (!username || !password) {
-        throw new Error('Missing required fields for signup.');
+        throw new ValidationError('Missing required fields for signup.');
     }
+
+    validateCredentials(username, password);
 
     const existingUser = await db.collection('users').findOne({ name: username });
     if (existingUser) {
@@ -57,5 +82,4 @@ async function signup(username, password) {
 
     await db.collection('users').insertOne(newUser);
 }
-
-module.exports = { login, signup, DuplicateUserError };
+module.exports = { login, signup, DuplicateUserError, ValidationError, InvalidCredentialsError };

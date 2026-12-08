@@ -232,7 +232,17 @@ router.get('/assignments/:courseId/:assignmentId/submissions', async (req, res) 
 });
 
 router.post('/connect', async (req, res) => {
-    const { userId, canvasDomain, canvasToken } = req.body;
+    const sessionUserId = req.cookies?.userId;
+    if (!sessionUserId) {
+        return res.status(401).json({ error: 'Unauthorized: Active session required.' });
+    }
+
+    const userId = req.body.userId || sessionUserId;
+    if (userId !== sessionUserId) {
+        return res.status(401).json({ error: 'Unauthorized: Session user mismatch.' });
+    }
+
+    const { canvasDomain, canvasToken } = req.body;
 
     if (!userId || !canvasDomain || !canvasToken) {
         return res.status(400).json({ error: `Missing required parameters. userId: ${userId}, canvasDomain: ${canvasDomain}, canvasToken: ${canvasToken}` });

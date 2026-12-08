@@ -12,9 +12,12 @@ const connectTestDb = async () => {
 
 // Clear database collections between tests
 const clearTestDb = async () => {
-  const collections = mongoose.connection.collections;
-  for (const key in collections) {
-    await collections[key].deleteMany();
+  const db = mongoose.connection.db;
+  if (!db) return;
+
+  const collections = await db.listCollections().toArray();
+  for (const { name } of collections) {
+    await db.collection(name).deleteMany({});
   }
 };
 
