@@ -276,7 +276,6 @@ router.get('/assignments/:courseId/:assignmentId/submissions', async (req, res) 
 router.post('/connect', async (req, res) => {
     const userId = req.cookies?.userId;
     const { canvasDomain, canvasToken } = req.body;
-
     try {
         if (!userId) {
             throw new UnauthorizedError('Unauthorized: Invalid session.');

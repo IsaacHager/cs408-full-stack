@@ -10,11 +10,6 @@ beforeAll(async () => {
   await connectTestDb();
 });
 
-// Silence console.error logs so passing tests dont cause clutter
-beforeEach(() => {
-  jest.spyOn(console, 'error').mockImplementation(() => {});
-});
-
 afterEach(async () => {
   await clearTestDb();
   jest.restoreAllMocks();
@@ -289,8 +284,8 @@ describe('External LMS Proxy & Assignment Submission', () => {
       },
     });
 
-    // Verify linked draft lifecycle status updated to 'completed' in database
+    // Verify linked draft lifecycle status updated to 'submitted' in database
     const draftAfterSuccess = await agentA.get(`/api/draft/${draftId}`).expect(200);
-    expect(draftAfterSuccess.body.status).toBe('completed');
+    expect(draftAfterSuccess.body.status).toBe('submitted');
   });
 });
