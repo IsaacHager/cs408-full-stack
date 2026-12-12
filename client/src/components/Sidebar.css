@@ -1,8 +1,16 @@
 .sidebar {
+  background-color: #1b2229;
+  box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .sidebar {
     left: 0;
-    /* position: fixed; */
     width: 92px;
-    min-height: 100vh;
-    background-color: #1b2229;
+    height: 100vh;
+    max-height: 100vh;
     box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+  }
 }
