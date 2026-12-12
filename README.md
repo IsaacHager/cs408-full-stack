@@ -75,14 +75,14 @@ device IP.
     - Click **Confirm**
     - In the left sidebar under **Database**, click **Clusters**
     - Click **Connect** on your cluster
-    - Click the first option **Drivers and CLient Libraries**
+    - Click the first option **Drivers and Client Libraries**
     - Copy the provided URI connection string
         - Replace the `<db_password>` placeholder with your password
         - Append your desired database name to the end of the string
 1. Copy the deploy folder to the EC2 server and run the setup script:
     ``` 
-    scp -i sshkey.pem -r deploy ubuntu@<PUBLIC-IP>:~
-    ssh -i sshkey.pem ubuntu@<PUBLIC-IP>
+    scp -i ~/path/to/your-key.pem -r deploy ubuntu@<PUBLIC-IP>:~
+    ssh -i ~/path/to/your-key.pem ubuntu@<PUBLIC-IP>
     sudo bash ./deploy/setup-ec2.sh
     ```
     You will also need to manually configure the env file on the EC2 instance, as the deploy
@@ -111,6 +111,20 @@ device IP.
     watch for success message and open the IP in your browser.
 
 The app should now be running on a service on the EC2 instance, so it will survive reboot.
+
+If the success message does not appear, your EC2 instance may be too small for the files
+to copy over. You will need to create a swapfile on your EC2 instance.
+```
+ssh -i ~/path/to/your-key.pem ubuntu@<PUBLIC-IP>
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h
+```
+If the swapfile was successfully created, you should see a table with a column for `Swap`
+with 2.0Gi of free space. Exit the SSH session and attempt to deploy again.
 
 ## Running Tests
 
