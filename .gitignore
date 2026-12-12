@@ -60,3 +60,4 @@ dist-ssr
 
 # Test results
 /test-results/
+coverage/
