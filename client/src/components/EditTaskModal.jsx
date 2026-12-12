@@ -13,7 +13,7 @@ export default function EditTaskModal({ task, draftId, parentId, isOpen, onClose
 
     const taskId = task?._id;
     const insert = !taskId;
-    
+
     async function handleCloseModal() {
         setIsModalOpen(false);
         onClose();
@@ -31,8 +31,9 @@ export default function EditTaskModal({ task, draftId, parentId, isOpen, onClose
         try {
             let res;
             if (insert) {
-                res = await fetch(`/api/draft/${draftId}/todos?userId=${user?.id}`, {
+                res = await fetch(`/api/draft/${draftId}/todos`, {
                     method: 'POST',
+                    credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         task: taskName,
@@ -42,8 +43,9 @@ export default function EditTaskModal({ task, draftId, parentId, isOpen, onClose
                     }),
                 });
             } else {
-                res = await fetch(`/api/draft/${draftId}/todos/${taskId}?userId=${user?.id}`, {
+                res = await fetch(`/api/draft/${draftId}/todos/${taskId}`, {
                     method: 'PUT',
+                    credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         task: taskName,

@@ -38,8 +38,9 @@ function Courses() {
     if (!selectedCourseIds || selectedCourseIds.length === 0) return;
 
     try {
-
-      const response = await fetch(`/api/canvas/domain?userId=${user?.id}`);
+      const response = await fetch('/api/canvas/domain', {
+        credentials: 'include',
+      });
 
       if (!response.ok) throw new Error("Failed to retrieve Canvas domain lookup.");
 
@@ -85,16 +86,17 @@ function Courses() {
     if (!user?.id) return;
     if (!hasCanvasToken) return;
 
-    fetch(`/api/canvas/favorites?userId=${user.id}`)
+    fetch('/api/canvas/favorites', { credentials: 'include' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP error! Status: ${res.status}`);
         return res.json();
       })
       .then((data) => {
-        setCourses(data || []);
+        setCourses(Array.isArray(data) ? data : []);
       })
       .catch((err) => {
         console.error('Fetch courses error:', err);
+        setCourses([]);
       });
   }, [user?.id, refresh]);
 

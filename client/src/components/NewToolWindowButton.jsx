@@ -17,7 +17,7 @@ function NewToolWindowButton({ handleAddPanel, draft }) {
     useEffect(() => {
         if (!open || draft || !user?.id) return;
 
-        fetch(`/api/draft?userId=${user.id}`)
+        fetch('/api/draft', { credentials: 'include' })
             .then((res) => (res.ok ? res.json() : []))
             .then((resData) => {
                 const list = Array.isArray(resData) ? resData : resData.data || [];

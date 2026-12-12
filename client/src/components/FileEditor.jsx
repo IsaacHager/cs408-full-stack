@@ -44,9 +44,9 @@ function FileEditor({ params }) {
             const formData = new FormData();
             formData.append('file', blob, fileName);
 
-            const uploadUrl = user?.id ? `${fileUrl}?userId=${user.id}` : fileUrl;
-            const response = await fetch(uploadUrl, {
+            const response = await fetch(fileUrl, {
                 method: 'PUT',
+                credentials: 'include',
                 body: formData,
             });
 

@@ -13,12 +13,15 @@ export function UserProvider({ children }) {
     const fetchUserProfile = async () => {
         if (!userData?.id) return;
         try {
-            const res = await fetch(`/api/auth/sync?userId=${userData.id}`, { credentials: 'include' });
+            const res = await fetch('/api/auth/sync', { credentials: 'include' });
 
             if (res.ok) {
                 const data = await res.json();
                 setUserData(data);
                 localStorage.setItem('userData', JSON.stringify(data));
+            } else if (res.status === 401) {
+                localStorage.removeItem('userData');
+                setUserData(null);
             }
         } catch (err) {
             console.error('Failed to fetch user profile:', err);

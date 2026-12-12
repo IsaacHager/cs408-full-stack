@@ -105,7 +105,10 @@ function DraftCard({ draft }) {
 
         const fetchCanvasData = async () => {
             try {
-                const assignmentResponse = await fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}?userId=${user?.id}`);
+                const assignmentResponse = await fetch(
+                    `/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}`,
+                    { credentials: 'include' }
+                );
 
                 const assignmentData = await assignmentResponse.json();
 

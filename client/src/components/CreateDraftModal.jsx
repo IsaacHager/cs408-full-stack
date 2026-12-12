@@ -56,8 +56,9 @@ function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated 
           files.map((file) => {
             const formData = new FormData();
             formData.append('file', file);
-            return fetch(`/api/draft/${newDraftId}/files?userId=${userId}`, {
+            return fetch(`/api/draft/${newDraftId}/files`, {
               method: 'POST',
+              credentials: 'include',
               body: formData,
             });
           })
@@ -105,14 +106,14 @@ function CreateDraftModal({ isOpen, onClose, assignment, userId, onDraftCreated 
 
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1">
-                Priority
+              Priority
             </label>
             <input
-                type="number"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-700 border border-slate-600 text-slate-100 focus:outline-none focus:border-slate-400"
-                required
+              type="number"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-700 border border-slate-600 text-slate-100 focus:outline-none focus:border-slate-400"
+              required
             />
           </div>
 

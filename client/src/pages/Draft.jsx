@@ -52,8 +52,9 @@ function Draft() {
         const userId = user?.id;
 
         try {
-            const response = await fetch(`/api/draft/${draft._id}/files?userId=${userId}`, {
+            const response = await fetch(`/api/draft/${draft._id}/files`, {
                 method: 'POST',
+                credentials: 'include',
                 body: formData,
             });
 
@@ -76,9 +77,11 @@ function Draft() {
 
         try {
             setFileUploading(true);
-            const response = await fetch(
-                `/api/draft/${draft._id}/files/${fileId}?userId=${user.id}`,
-                { method: 'DELETE' }
+            const response = await fetch(`/api/draft/${draft._id}/files/${fileId}`,
+                {
+                    method: 'DELETE',
+                    credentials: 'include',
+                }
             );
 
             const data = await response.json();
@@ -98,20 +101,26 @@ function Draft() {
     useEffect(() => {
         if (!user?.id || !draftId) return;
 
-        const fetchDrafts = async () => {
+        const fetchDraft = async () => {
             try {
-                const response = await fetch(`/api/draft/${draftId}?userId=${user?.id}`);
+                const response = await fetch(`/api/draft/${draftId}`, {
+                    credentials: 'include',
+                });
 
                 const data = await response.json();
 
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load draft');
+                }
+
                 setDraft(data);
             } catch (error) {
-                console.error('Error loading drafts:', error);
+                console.error('Error loading draft:', error);
             }
         };
 
         setPageLoading(true);
-        fetchDrafts();
+        fetchDraft();
         setPageLoading(false);
     }, [draftId, refreshDraft]);
 
@@ -120,7 +129,9 @@ function Draft() {
 
         const fetchCanvasData = async () => {
             try {
-                const assignmentResponse = await fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}?userId=${user?.id}`);
+                const assignmentResponse = await fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}`,
+                    { credentials: 'include' }
+                );
 
                 const assignmentData = await assignmentResponse.json();
 
@@ -174,7 +185,7 @@ function Draft() {
                 <div className="w-[35%]">
                     <ToDoBar
                         params={
-                            {draftId}
+                            { draftId }
                         }
                     />
                 </div>

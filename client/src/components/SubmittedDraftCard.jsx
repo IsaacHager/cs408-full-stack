@@ -15,8 +15,14 @@ function SubmittedDraftCard({ draft }) {
 
         const fetchCanvasData = async () => {
             try {
-                const assignmentPromise = fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}?userId=${user.id}`);
-                const submissionPromise = fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}/submissions?userId=${user.id}`);
+                const assignmentPromise = fetch(
+                    `/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}`,
+                    { credentials: 'include' }
+                );
+                const submissionPromise = fetch(
+                    `/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}/submissions`,
+                    { credentials: 'include' }
+                );
 
                 const [assignmentResponse, submissionResponse] = await Promise.all([
                     assignmentPromise,

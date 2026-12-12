@@ -55,9 +55,10 @@ function ToDoBar({ params = {} }) {
 
         try {
             const response = await fetch(
-                `/api/draft/${draftId}/todos/${taskId}?userId=${user.id}`,
+                `/api/draft/${draftId}/todos/${taskId}`,
                 {
                     method: 'PUT',
+                    credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ isCompleted }),
                 }
@@ -99,8 +100,11 @@ function ToDoBar({ params = {} }) {
 
             const deletePromises = idsToDelete.map(async (id) => {
                 const response = await fetch(
-                    `/api/draft/${draftId}/todos/${id}?userId=${user.id}`,
-                    { method: 'DELETE' }
+                    `/api/draft/${draftId}/todos/${id}`,
+                    {
+                        method: 'DELETE',
+                        credentials: 'include',
+                    }
                 );
 
                 if (!response.ok) {
@@ -139,13 +143,20 @@ function ToDoBar({ params = {} }) {
 
         const fetchTodos = async () => {
             try {
-                const response = await fetch(`/api/draft/${draftId}/todos?userId=${user?.id}`);
+                const response = await fetch(`/api/draft/${draftId}/todos`, {
+                    credentials: 'include',
+                });
 
                 const data = await response.json();
 
-                setTodos(data);
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load todos');
+                }
+
+                setTodos(Array.isArray(data) ? data : []);
             } catch (error) {
-                console.error('Error loading drafts:', error);
+                console.error('Error loading todos:', error);
+                setTodos([]);
             }
         };
 
