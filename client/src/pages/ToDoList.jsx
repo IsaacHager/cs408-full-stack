@@ -219,6 +219,7 @@ function ToDoList() {
 
                                     <button
                                         type="button"
+                                        aria-label="Collapse or expand task"
                                         onClick={() => toggleDraftCollapse(draft._id)}
                                         className="text-slate-400 hover:text-white transition-transform shrink-0"
                                     >

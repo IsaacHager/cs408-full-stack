@@ -47,6 +47,7 @@ function ToDoTask({
                     {hasSubtasks && (
                         <button
                             type="button"
+                            aria-label="Collapse or expand task"
                             onClick={() => toggleCollapse(task._id)}
                             className="text-slate-400 hover:text-white transition-transform shrink-0"
                         >
@@ -69,6 +70,7 @@ function ToDoTask({
                     <input
                         type="checkbox"
                         checked={task.isCompleted || false}
+                        aria-label={`Mark "${task.title}" as complete`}
                         onChange={(e) => handleToggleTask(task._id, e.target.checked)}
                         className="h-3.5 w-3.5 border-slate-500 text-sky-500 cursor-pointer shrink-0"
                     />
