@@ -4,47 +4,90 @@ const mongoose = require('mongoose');
 const multer = require('multer');
 const fs = require('fs/promises');
 const path = require('path');
-const { makeAPIGetRequest, makeAPIPostRequest, makeAPIDeleteRequest, getCanvasDomain, uploadFileToCanvas, } = require('../../utils/canvasAPIInterface');
+const Draft = require('../drafts/draft');
+const {
+    makeAPIGetRequest,
+    makeAPIPostRequest,
+    makeAPIDeleteRequest,
+    getCanvasDomain,
+    uploadFileToCanvas,
+    CanvasAPIError,
+    CanvasNotConnectedError,
+    CanvasNetworkError,
+} = require('../../utils/canvasAPIInterface');
+const { ValidationError, UserNotFoundError, UnauthorizedError } = require('../../utils/authentication');
 const { encryptToken } = require('../../utils/encryption');
 
 const upload = multer({ storage: multer.memoryStorage() });
 
+function handleCanvasProxyError(res, error, fallbackMessage) {
+    if (error instanceof UnauthorizedError) {
+        return res.status(401).json({ error: 'Unauthorized: Invalid session.' });
+    }
+    if (error instanceof UserNotFoundError) {
+        return res.status(404).json({ error: error.message });
+    }
+    if (error instanceof CanvasNotConnectedError || error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+    }
+    if (error.name === 'TimeoutError') {
+        return res.status(504).json({ error: 'Canvas server connection timed out.' });
+    }
+    if (error instanceof CanvasNetworkError) {
+        return res.status(502).json({ error: error.message });
+    }
+    if (error instanceof CanvasAPIError) {
+        if (error.status === 401) {
+            return res.status(401).json({ error: 'Canvas token is invalid or expired.' });
+        }
+        return res.status(502).json({ error: `Upstream Canvas API error (${error.status}).` });
+    }
+    return res.status(500).json({ error: fallbackMessage });
+}
+
 router.get('/domain', async (req, res) => {
-    const { userId } = req.query;
+    const userId = req.cookies?.userId;
 
     try {
-        const canvasDomain = await getCanvasDomain(userId);
-        return res.json({ canvasDomain: canvasDomain });
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
+        const baseUrl = await getCanvasDomain(userId);
+        return res.json({ canvasDomain: baseUrl });
     } catch (error) {
-        console.error('Error when retrieving canvas domain:', error.message);
-        return res.status(500).json({ error: 'Error when retrieving canvas domain.' });
+        return handleCanvasProxyError(res, error, 'Error when retrieving canvas domain.');
     }
 });
 
 router.get('/favorites', async (req, res) => {
-    const { userId } = req.query;
-
-    if (!userId) {
-        return res.status(400).json({ error: 'Missing userId parameter.' });
-    }
+    const userId = req.cookies?.userId;
 
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
         const courses = await makeAPIGetRequest(userId, '/api/v1/users/self/favorites/courses?include[]=course_image');
         return res.json(courses);
     } catch (error) {
-        console.error('Error in /api/courses: ', error);
-        res.status(500).json({ error: 'Failed to load course data.' });
+        return handleCanvasProxyError(res, error, 'Error when retrieving canvas favorites.');
     }
 });
 
 router.post('/favorites', async (req, res) => {
-    const { userId, courseIds } = req.body;
-
-    if (!userId || !courseIds || !Array.isArray(courseIds)) {
-        return res.status(400).json({ error: 'Missing userId or courseIds array.' });
-    }
+    const userId = req.cookies?.userId;
+    const { courseIds } = req.body;
 
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
+        if (!courseIds || !Array.isArray(courseIds)) {
+            return res.status(400).json({ error: 'Missing courseIds array.' });
+        }
+
         const favoritePromises = courseIds.map(courseId =>
             makeAPIPostRequest(userId, `/api/v1/users/self/favorites/courses/${courseId}`, null)
         );
@@ -53,19 +96,23 @@ router.post('/favorites', async (req, res) => {
         return res.status(200).json({ message: `Successfully favorited ${courseIds.length} courses.` });
 
     } catch (error) {
-        console.error('Error batch favoriting Canvas courses:', error.message);
-        return res.status(500).json({ error: 'Failed to complete batch favorite operation.' });
+        return handleCanvasProxyError(res, error, 'Error when favoriting canvas courses.');
     }
 });
 
 router.delete('/favorites', async (req, res) => {
-    const { userId, courseIds } = req.body;
-
-    if (!userId || !courseIds || !Array.isArray(courseIds)) {
-        return res.status(400).json({ error: 'Missing userId or courseIds array.' });
-    }
+    const userId = req.cookies?.userId;
+    const { courseIds } = req.body;
 
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
+        if (!courseIds || !Array.isArray(courseIds)) {
+            return res.status(400).json({ error: 'Missing courseIds array.' });
+        }
+
         const unfavoritePromises = courseIds.map(courseId =>
             makeAPIDeleteRequest(userId, `/api/v1/users/self/favorites/courses/${courseId}`, null)
         );
@@ -74,19 +121,18 @@ router.delete('/favorites', async (req, res) => {
         return res.status(200).json({ message: `Successfully unfavorited ${courseIds.length} courses.` });
 
     } catch (error) {
-        console.error('Error batch unfavoriting Canvas courses:', error.message);
-        return res.status(500).json({ error: 'Failed to complete batch unfavorite operation.' });
+        return handleCanvasProxyError(res, error, 'Error when unfavoriting canvas courses.');
     }
 });
 
 router.get('/courses', async (req, res) => {
-    const { userId } = req.query;
-
-    if (!userId) {
-        return res.status(400).json({ error: 'Missing userId parameter.' });
-    }
+    const userId = req.cookies?.userId;
 
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
         const courses = await makeAPIGetRequest(userId, '/api/v1/courses?include[]=term');
 
         const accessibleCourses = courses.filter(course => {
@@ -116,19 +162,18 @@ router.get('/courses', async (req, res) => {
 
         return res.json(accessibleCourses);
     } catch (error) {
-        console.error('Error in /api/canvas/courses: ', error);
-        res.status(500).json({ error: 'Failed to load course data.' });
+        return handleCanvasProxyError(res, error, 'Error when retrieving canvas course data.');
     }
 });
 
 router.get('/assignments', async (req, res) => {
-    const { userId } = req.query;
-
-    if (!userId) {
-        return res.status(400).json({ error: 'Missing userId parameter.' });
-    }
+    const userId = req.cookies?.userId;
 
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
         const courses = await makeAPIGetRequest(userId, '/api/v1/users/self/favorites/courses');
 
         const courseLookup = {};
@@ -161,20 +206,19 @@ router.get('/assignments', async (req, res) => {
 
         return res.json(cleanData);
     } catch (error) {
-        console.error('Error in /api/assignments: ', error);
-        res.status(500).json({ error: 'Failed to load assignment data.' });
+        return handleCanvasProxyError(res, error, 'Error when retrieving canvas assignments.');
     }
 });
 
 router.get('/assignments/:courseId/:assignmentId', async (req, res) => {
-    const { userId } = req.query;
+    const userId = req.cookies?.userId;
     const { courseId, assignmentId } = req.params;
 
-    if (!userId) {
-        return res.status(400).json({ error: 'Missing userId parameter.' });
-    }
-
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
         const assignmentData = await makeAPIGetRequest(userId, `/api/v1/courses/${courseId}/assignments/${assignmentId}`);
 
         const course = await makeAPIGetRequest(userId, `/api/v1/courses/${courseId}`);
@@ -189,21 +233,20 @@ router.get('/assignments/:courseId/:assignmentId', async (req, res) => {
 
         return res.json(assignment);
     } catch (error) {
-        console.error('Error in /api/assignments: ', error);
-        res.status(500).json({ error: 'Failed to load assignment data.' });
+        return handleCanvasProxyError(res, error, 'Error when retrieving canvas assignment data.');
     }
 });
 
 
 router.get('/assignments/:courseId/:assignmentId/submissions', async (req, res) => {
-    const { userId } = req.query;
+    const userId = req.cookies?.userId;
     const { courseId, assignmentId } = req.params;
 
-    if (!userId) {
-        return res.status(400).json({ error: 'Missing userId parameter.' });
-    }
-
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
         const submissionData = await makeAPIGetRequest(userId, `/api/v1/courses/${courseId}/assignments/${assignmentId}/submissions/self`);
 
         const course = await makeAPIGetRequest(userId, `/api/v1/courses/${courseId}`);
@@ -217,33 +260,37 @@ router.get('/assignments/:courseId/:assignmentId/submissions', async (req, res) 
 
         return res.json(submission);
     } catch (error) {
-        if (error.message?.includes('404')) {
-            return res.json({ 
-                workflow_state: 'unsubmitted', 
-                score: null, 
+        // TODO make this handled in the function
+        if (error instanceof CanvasAPIError && error.status === 404) {
+            return res.json({
+                workflow_state: 'unsubmitted',
+                score: null,
                 grade: null,
-                submission_comments: [] 
+                submission_comments: []
             });
         }
-
-        console.error('Error in /api/assignments/submission: ', error);
-        res.status(500).json({ error: 'Failed to load submission data.' });
+        return handleCanvasProxyError(res, error, 'Error when retrieving canvas submission data.');
     }
 });
 
 router.post('/connect', async (req, res) => {
-    const { userId, canvasDomain, canvasToken } = req.body;
-
-    if (!userId || !canvasDomain || !canvasToken) {
-        return res.status(400).json({ error: `Missing required parameters. userId: ${userId}, canvasDomain: ${canvasDomain}, canvasToken: ${canvasToken}` });
-    }
-
-    const cleanDomain = canvasDomain
-        .replace(/^https?:\/\//, '')
-        .replace(/\/.*$/, '')
-        .trim();
+    const userId = req.cookies?.userId;
+    const { canvasDomain, canvasToken } = req.body;
 
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
+        if (!canvasDomain || !canvasToken) {
+            throw new CanvasNotConnectedError('Canvas Token is not connected.');
+        }
+
+        const cleanDomain = canvasDomain
+            .replace(/^https?:\/\//, '')
+            .replace(/\/.*$/, '')
+            .trim();
+
         const canvasTestUrl = `https://${cleanDomain}/api/v1/users/self`;
         const canvasRes = await fetch(canvasTestUrl, {
             headers: { Authorization: `Bearer ${canvasToken.trim()}` },
@@ -295,27 +342,39 @@ router.post('/connect', async (req, res) => {
             },
         });
     } catch (error) {
-        if (error.name === 'TimeoutError') {
-            return res.status(504).json({ error: 'Canvas server connection timed out.' });
-        }
-        console.error('Canvas connection error:', error.message);
-        return res.status(500).json({ error: 'Failed to verify or connect Canvas token.' });
+        return handleCanvasProxyError(res, error, 'Error when connecting to canvas.');
     }
 });
 
 router.post('/submit', upload.array('files'), async (req, res) => {
-    const { userId, courseId, assignmentId, comment } = req.body;
+    const userId = req.cookies?.userId;
+    const { courseId, assignmentId, comment, draftId } = req.body;
     const files = req.files || [];
 
-    if (!userId || !courseId || !assignmentId) {
-        return res.status(400).json({ error: 'Missing required parameters.' });
-    }
-
-    if (files.length === 0) {
-        return res.status(400).json({ error: 'At least one file is required to submit.' });
-    }
-
     try {
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized: Invalid session.');
+        }
+
+        if (!courseId || !assignmentId) {
+            throw new ValidationError('Missing course ID or assignment ID.');
+        }
+
+        if (files.length === 0) {
+            throw new ValidationError('At least one file is required to submit.');
+        }
+
+        let linkedDraft;
+        if (draftId) {
+            if (!mongoose.Types.ObjectId.isValid(draftId)) {
+                throw new ValidationError('Invalid draftId.');
+            }
+            linkedDraft = await Draft.findOne({ _id: draftId, userId });
+            if (!linkedDraft) {
+                throw new UserNotFoundError('Draft not found.');
+            }
+        }
+
         const canvasFileIds = await Promise.all(
             files.map((file) =>
                 uploadFileToCanvas(userId, courseId, assignmentId, {
@@ -340,10 +399,14 @@ router.post('/submit', upload.array('files'), async (req, res) => {
             submissionPayload
         );
 
+        if (linkedDraft) {
+            linkedDraft.status = 'completed';
+            await linkedDraft.save();
+        }
+
         return res.json({ success: true, submission: submissionResponse });
     } catch (error) {
-        console.error('Error in /api/canvas/submit: ', error);
-        return res.status(500).json({ error: error.message || 'Failed to submit assignment.' });
+        return handleCanvasProxyError(res, error, 'Error when submissiong to canvas.');
     }
 });
 

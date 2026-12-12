@@ -1,18 +1,39 @@
-const mongoose = require('mongoose');
 const { decryptToken } = require('./encryption');
+const { ValidationError, findUserById } = require('./authentication');
+
+class CanvasAPIError extends Error {
+    constructor(status, message, body = '') {
+        super(message || `Canvas API Error ${status}`);
+        this.name = 'CanvasAPIError';
+        this.status = status;
+        this.body = body;
+    }
+}
+
+class CanvasNotConnectedError extends Error {
+    constructor(message = 'Canvas account is not connected.') {
+        super(message);
+        this.name = 'CanvasNotConnectedError';
+    }
+}
+
+class CanvasNetworkError extends Error {
+    constructor(message = 'Network Error: Cannot connect to Canvas API server.') {
+        super(message);
+        this.name = 'CanvasNetworkError';
+    }
+}
+
+async function getCanvasDomain(contextUserId) {
+    const { baseUrl } = await getUserCanvasCredentials(contextUserId);
+    return baseUrl;
+}
 
 async function getUserCanvasCredentials(contextUserId) {
-    if (!contextUserId) {
-        throw new Error('Missing user ID');
-    }
-    const db = mongoose.connection.db;
-    const userInDb = await db.collection('users').findOne({ userId: contextUserId });
+    const userInDb = await findUserById(contextUserId);
 
-    if (!userInDb) {
-        throw new Error('User not in database');
-    }
     if (!userInDb.canvasToken) {
-        throw new Error('Canvas Token not connected');
+        throw new CanvasNotConnectedError('Canvas Token not connected');
     }
 
     const baseUrl = userInDb.canvasDomain.startsWith('https://')
@@ -25,14 +46,9 @@ async function getUserCanvasCredentials(contextUserId) {
     };
 }
 
-async function getCanvasDomain(contextUserId) {
-    const { baseUrl } = await getUserCanvasCredentials(contextUserId);
-    return baseUrl;
-}
-
 async function makeAPIGetRequest(contextUserId, endpoint) {
     if (!contextUserId || !endpoint) {
-        throw new Error('Missing parameter');
+        throw new ValidationError('Missing parameter');
     }
 
     const { baseUrl, canvasToken } = await getUserCanvasCredentials(contextUserId);
@@ -46,13 +62,13 @@ async function makeAPIGetRequest(contextUserId, endpoint) {
                 headers: { Authorization: `Bearer ${canvasToken}` },
             });
         } catch (networkError) {
-            throw new Error('Network Error: Cannot connect to Canvas API server.');
+            throw new CanvasNetworkError('Cannot connect to Canvas API server.');
         }
 
         if (!response.ok) {
             const errorBody = await response.text();
             console.error(`Canvas API Error ${response.status} on ${url}:`, errorBody);
-            throw new Error(`Canvas API Error ${response.status}`);
+            throw new CanvasAPIError(response.status, undefined, errorBody);
         }
 
         const data = await response.json();
@@ -83,7 +99,7 @@ async function makeAPIGetRequest(contextUserId, endpoint) {
 
 async function makeAPIPostRequest(contextUserId, endpoint, req) {
     if (!contextUserId || !endpoint) {
-        throw new Error('Missing parameter');
+        throw new ValidationError('Missing parameter');
     }
 
     const { baseUrl, canvasToken } = await getUserCanvasCredentials(contextUserId);
@@ -100,12 +116,12 @@ async function makeAPIPostRequest(contextUserId, endpoint, req) {
             body: req ? JSON.stringify(req) : null,
         });
     } catch (networkError) {
-        throw new Error('Network Error: Cannot connect to Canvas API server.');
+        throw new CanvasNetworkError('Cannot connect to Canvas API server.');
     }
 
     if (!response.ok) {
         const errorBody = await response.text();
-        throw new Error(`Canvas API Error ${response.status}: ${errorBody}`);
+        throw new CanvasAPIError(response.status, undefined, errorBody);
     }
 
     return await response.json();
@@ -113,7 +129,7 @@ async function makeAPIPostRequest(contextUserId, endpoint, req) {
 
 async function makeAPIDeleteRequest(contextUserId, endpoint, req) {
     if (!contextUserId || !endpoint) {
-        throw new Error('Missing parameter');
+        throw new ValidationError('Missing parameter');
     }
 
     const { baseUrl, canvasToken } = await getUserCanvasCredentials(contextUserId);
@@ -130,11 +146,12 @@ async function makeAPIDeleteRequest(contextUserId, endpoint, req) {
             body: req ? JSON.stringify(req) : null,
         });
     } catch (networkError) {
-        throw new Error('Network Error: Cannot connect to Canvas API server.');
+        throw new CanvasNetworkError('Cannot connect to Canvas API server.');
     }
 
     if (!response.ok) {
-        throw new Error(`Canvas API Error ${response.status}`);
+        const errorBody = await response.text();
+        throw new CanvasAPIError(response.status, undefined, errorBody);
     }
 
     const textData = await response.text();
@@ -145,22 +162,27 @@ async function uploadFileToCanvas(contextUserId, courseId, assignmentId, { buffe
     const { baseUrl, canvasToken } = await getUserCanvasCredentials(contextUserId);
 
     const notifyUrl = `${baseUrl}/api/v1/courses/${courseId}/assignments/${assignmentId}/submissions/self/files`;
-    const notifyRes = await fetch(notifyUrl, {
-        method: 'POST',
-        headers: {
-            Authorization: `Bearer ${canvasToken}`,
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            name: fileName,
-            size: buffer.length,
-            content_type: contentType || 'application/octet-stream',
-        }),
-    });
+    let notifyRes;
+    try {
+        notifyRes = await fetch(notifyUrl, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${canvasToken}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                name: fileName,
+                size: buffer.length,
+                content_type: contentType || 'application/octet-stream',
+            }),
+        });
+    } catch (networkError) {
+        throw new CanvasNetworkError('Cannot connect to Canvas API server.');
+    }
 
     if (!notifyRes.ok) {
         const errText = await notifyRes.text();
-        throw new Error(`Canvas upload init failed (${notifyRes.status}): ${errText}`);
+        throw new CanvasAPIError(notifyRes.status, `Failed to upload file ${fileName} on notify.`, errText);
     }
 
     const { upload_url, upload_params } = await notifyRes.json();
@@ -174,25 +196,33 @@ async function uploadFileToCanvas(contextUserId, courseId, assignmentId, { buffe
     const blob = new Blob([buffer], { type: contentType || 'application/octet-stream' });
     formData.append('file', blob, fileName);
 
-    const uploadRes = await fetch(upload_url, {
-        method: 'POST',
-        body: formData,
-    });
+    let uploadRes;
+    try {
+        uploadRes = await fetch(upload_url, {
+            method: 'POST',
+            body: formData,
+        });
+    } catch (networkError) {
+        throw new CanvasNetworkError('Cannot connect to Canvas API server.');
+    }
 
     if (!uploadRes.ok) {
         const errText = await uploadRes.text();
-        throw new Error(`Canvas binary upload failed (${uploadRes.status}): ${errText}`);
+        throw new CanvasAPIError(uploadRes.status, `Failed to upload file ${fileName} on binary upload.`, errText);
     }
 
     const uploadedFile = await uploadRes.json();
     if (!uploadedFile?.id) {
-        throw new Error('Canvas upload succeeded but returned no file ID.');
+        throw new CanvasAPIError(502, `File upload for ${fileName} returned no file ID.`);
     }
 
     return uploadedFile.id;
 }
 
 module.exports = {
+    CanvasAPIError,
+    CanvasNotConnectedError,
+    CanvasNetworkError,
     makeAPIGetRequest,
     makeAPIPostRequest,
     makeAPIDeleteRequest,

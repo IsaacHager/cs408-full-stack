@@ -3,6 +3,7 @@ const { pipeline } = require('stream/promises');
 const mongoose = require('mongoose');
 const Draft = require('./draft');
 const { getGridFSBucket } = require('./gridfs');
+const { ValidationError, UserNotFoundError, UnauthorizedError } = require('../../utils/authentication');
 
 exports.addFileToDraft = async (req, res) => {
   try {
@@ -11,9 +12,13 @@ exports.addFileToDraft = async (req, res) => {
     }
 
     const { draftId } = req.params;
-    const { userId } = req.query;
-    const bucket = getGridFSBucket();
+    const userId = req.cookies?.userId;
 
+    if (!userId) {
+      throw new UnauthorizedError('Unauthorized: Invalid session.');
+    }
+
+    const bucket = getGridFSBucket();
     const readableStream = Readable.from(req.file.buffer);
 
     const uploadStream = bucket.openUploadStream(req.file.originalname, {
@@ -48,16 +53,41 @@ exports.addFileToDraft = async (req, res) => {
       return res.status(201).json({ data: draft });
     });
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return res.status(401).json({ error: error.message });
+    }
+    console.log(error.message);
     return res.status(500).json({ error: error.message });
   }
 };
 
 exports.downloadFile = async (req, res) => {
   try {
-    const { fileId } = req.params;
-    const bucket = getGridFSBucket();
+    const userId = req.cookies?.userId;
+
+    if (!userId) {
+      throw new UnauthorizedError('Unauthorized: Invalid session.');
+    }
+
+    const { draftId, fileId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(draftId) || !mongoose.Types.ObjectId.isValid(fileId)) {
+      return res.status(400).json({ error: 'Invalid draftId or fileId' });
+    }
+
     const _id = new mongoose.Types.ObjectId(fileId);
 
+    const draft = await Draft.findOne({
+      _id: draftId,
+      userId,
+      'files.fileId': _id
+    });
+
+    if (!draft) {
+      return res.status(404).json({ error: 'Draft or file not found' });
+    }
+
+    const bucket = getGridFSBucket();
     const files = await bucket.find({ _id }).toArray();
     if (!files || files.length === 0) {
       return res.status(404).json({ error: 'File not found' });
@@ -72,6 +102,9 @@ exports.downloadFile = async (req, res) => {
     const downloadStream = bucket.openDownloadStream(_id);
     downloadStream.pipe(res);
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return res.status(401).json({ error: error.message });
+    }
     console.log(error.message);
     return res.status(500).json({ error: error.message });
   }
@@ -79,10 +112,31 @@ exports.downloadFile = async (req, res) => {
 
 exports.getFile = async (req, res) => {
   try {
-    const { fileId } = req.params;
-    const bucket = getGridFSBucket();
+    const userId = req.cookies?.userId;
+
+    if (!userId) {
+      throw new UnauthorizedError('Unauthorized: Invalid session.');
+    }
+
+    const { draftId, fileId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(draftId) || !mongoose.Types.ObjectId.isValid(fileId)) {
+      return res.status(400).json({ error: 'Invalid draftId or fileId' });
+    }
+
     const _id = new mongoose.Types.ObjectId(fileId);
 
+    const draft = await Draft.findOne({
+      _id: draftId,
+      userId,
+      'files.fileId': _id
+    });
+
+    if (!draft) {
+      return res.status(404).json({ error: 'Draft or file not found' });
+    }
+
+    const bucket = getGridFSBucket();
     const files = await bucket.find({ _id }).toArray();
     if (!files || files.length === 0) {
       return res.status(404).json({ error: 'File not found' });
@@ -97,6 +151,9 @@ exports.getFile = async (req, res) => {
     const downloadStream = bucket.openDownloadStream(_id);
     downloadStream.pipe(res);
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return res.status(401).json({ error: error.message });
+    }
     console.log(error.message);
     return res.status(500).json({ error: error.message });
   }
@@ -105,7 +162,12 @@ exports.getFile = async (req, res) => {
 exports.removeFileFromDraft = async (req, res) => {
   try {
     const { draftId, fileId } = req.params;
-    const { userId } = req.query;
+    const userId = req.cookies?.userId;
+
+    if (!userId) {
+      throw new UnauthorizedError('Unauthorized: Invalid session.');
+    }
+
     const bucket = getGridFSBucket();
     const gridFsId = new mongoose.Types.ObjectId(fileId);
 
@@ -123,6 +185,10 @@ exports.removeFileFromDraft = async (req, res) => {
 
     return res.status(200).json({ data: draft });
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return res.status(401).json({ error: error.message });
+    }
+    console.log(error.message);
     return res.status(500).json({ error: error.message });
   }
 };
@@ -134,7 +200,12 @@ exports.updateFileInDraft = async (req, res) => {
     }
 
     const { draftId, fileId } = req.params;
-    const { userId } = req.query;
+    const userId = req.cookies?.userId;
+
+    if (!userId) {
+      throw new UnauthorizedError('Unauthorized: Invalid session.');
+    }
+
 
     if (!mongoose.Types.ObjectId.isValid(draftId) || !mongoose.Types.ObjectId.isValid(fileId)) {
       return res.status(400).json({ error: 'Invalid draftId or fileId' });
@@ -182,6 +253,10 @@ exports.updateFileInDraft = async (req, res) => {
 
     return res.status(200).json({ data: updatedDraft });
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return res.status(401).json({ error: error.message });
+    }
+    console.log(error.message);
     return res.status(500).json({ error: error.message });
   }
 };
