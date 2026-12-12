@@ -21,16 +21,16 @@ function Testing() {
     const formData = new FormData(form);
     const title = formData.get('title');
     const assignmentId = formData.get('assignment');
-    const userId = user?.id;
 
     const assignment = assignments.find(a => String(a.id) === String(assignmentId));
     const courseId = assignment.course_id;
 
     try {
-      const response = await fetch(`/api/draft`, {
+      const response = await fetch('/api/draft', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ canvasAssignmentId: assignmentId, canvasCourseId: courseId, title, userId }),
+        body: JSON.stringify({ canvasAssignmentId: assignmentId, canvasCourseId: courseId, title }),
       });
 
       const data = await response.json();
@@ -48,8 +48,9 @@ function Testing() {
 
   async function deleteDraft(draftId) {
     try {
-      const response = await fetch(`/api/draft/${draftId}?userId=${user?.id}`, {
-        method: 'DELETE'
+      const response = await fetch(`/api/draft/${draftId}`, {
+        method: 'DELETE',
+        credentials: 'include',
       });
 
       const data = await response.json();
@@ -63,7 +64,7 @@ function Testing() {
       setRefreshDrafts(prev => prev + 1);
 
     } catch (error) {
-      console.error('Error creating draft:', error);
+      console.error('Error deleting draft:', error);
     }
   }
 
@@ -76,7 +77,6 @@ function Testing() {
 
     setCurrentDraft({ _id: draft });
     setRefreshCurrentDraft(prev => prev + 1);
-
   }
 
   async function editDraft(e) {
@@ -86,11 +86,12 @@ function Testing() {
     const formData = new FormData(form);
     const title = formData.get('title');
     const assignment = formData.get('assignment');
-    const userId = user?.id;
 
     try {
-      const response = await fetch(`/api/draft/${currentDraft._id}?userId=${userId}`, {
-        method: 'PUT', headers: {
+      const response = await fetch(`/api/draft/${currentDraft._id}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ title, assignment }),
@@ -115,11 +116,11 @@ function Testing() {
 
     const form = e.currentTarget;
     const formData = new FormData(form);
-    const userId = user?.id;
 
     try {
-      const response = await fetch(`/api/draft/${currentDraft._id}/files?userId=${userId}`, {
+      const response = await fetch(`/api/draft/${currentDraft._id}/files`, {
         method: 'POST',
+        credentials: 'include',
         body: formData,
       });
 
@@ -132,7 +133,7 @@ function Testing() {
       setRefreshCurrentDraft(prev => prev + 1);
 
     } catch (error) {
-      console.error('Error updating draft:', error);
+      console.error('Error uploading file:', error);
     }
   }
 
@@ -140,10 +141,10 @@ function Testing() {
     if (!currentDraft?._id || !user?.id) return;
 
     try {
-      const response = await fetch(
-        `/api/draft/${currentDraft._id}/files/${fileId}?userId=${user.id}`,
-        { method: 'DELETE' }
-      );
+      const response = await fetch(`/api/draft/${currentDraft._id}/files/${fileId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
 
       const data = await response.json();
 
@@ -168,14 +169,12 @@ function Testing() {
     if (!currentDraft?._id || !user?.id) return;
 
     try {
-      const response = await fetch(
-        `/api/draft/${currentDraft._id}/todos/${taskId}?userId=${user.id}`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ isCompleted }),
-        }
-      );
+      const response = await fetch(`/api/draft/${currentDraft._id}/todos/${taskId}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isCompleted }),
+      });
 
       const data = await response.json();
 
@@ -194,10 +193,10 @@ function Testing() {
     if (!currentDraft?._id || !user?.id) return;
 
     try {
-      const response = await fetch(
-        `/api/draft/${currentDraft._id}/todos/${taskId}?userId=${user.id}`,
-        { method: 'DELETE' }
-      );
+      const response = await fetch(`/api/draft/${currentDraft._id}/todos/${taskId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
 
       const data = await response.json();
 
@@ -231,7 +230,7 @@ function Testing() {
   useEffect(() => {
     const fetchCanvasData = async () => {
       try {
-        const response = await fetch(`/api/canvas/assignments?userId=${user?.id}`);
+        const response = await fetch('/api/canvas/assignments', { credentials: 'include' });
 
         const data = await response.json();
 
@@ -239,7 +238,7 @@ function Testing() {
           throw new Error(data.error || 'Failed to fetch assignments');
         }
 
-        setAssignments(data);
+        setAssignments(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error('Error loading Canvas data:', error);
       } finally {
@@ -253,10 +252,16 @@ function Testing() {
   useEffect(() => {
     const fetchDrafts = async () => {
       try {
-        const response = await fetch(`/api/draft?userId=${user?.id}`);
+        const response = await fetch('/api/draft', { credentials: 'include' });
 
         const data = await response.json();
-        setDrafts(data.data);
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to load drafts');
+        }
+
+        const draftsList = Array.isArray(data) ? data : (data.data || []);
+        setDrafts(draftsList);
       } catch (error) {
         console.error('Error loading drafts:', error);
       } finally {
@@ -269,9 +274,9 @@ function Testing() {
 
   useEffect(() => {
     const fetchCurrentDraft = async () => {
-      if (!currentDraft || !user?.id) return;
+      if (!currentDraft?._id || !user?.id) return;
       try {
-        const response = await fetch(`/api/draft/${currentDraft._id}?userId=${user.id}`);
+        const response = await fetch(`/api/draft/${currentDraft._id}`, { credentials: 'include' });
 
         const data = await response.json();
 
@@ -284,7 +289,7 @@ function Testing() {
       } catch (error) {
         console.error('Error retrieving draft:', error);
       }
-    }
+    };
 
     fetchCurrentDraft();
   }, [refreshCurrentDraft]);
@@ -421,7 +426,7 @@ function Testing() {
                 <button type="submit" className="tactile-button !w-[150px] !h-10">Submit</button>
               </form>
 
-              {currentDraft?.todos?.length || 0} Task{currentDraft?.todos?.length === 1 ? '' : 's' || 's'}
+              {currentDraft?.todos?.length || 0} Task{currentDraft?.todos?.length === 1 ? '' : 's'}
               <ul className="divide-y divide-slate-300 border border-slate-400 bg-slate-200">
                 {currentDraft?.todos?.map((task, index) => (
                   <li

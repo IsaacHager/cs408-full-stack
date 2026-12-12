@@ -122,8 +122,8 @@ function Search() {
     const fetchCanvasData = async () => {
       try {
         const [assignmentsRes, draftsRes] = await Promise.all([
-          fetch(`/api/canvas/assignments?userId=${user.id}`),
-          fetch(`/api/draft?userId=${user.id}`)
+          fetch('/api/canvas/assignments', { credentials: 'include' }),
+          fetch('/api/draft', { credentials: 'include' })
         ]);
 
         const assignmentsData = await assignmentsRes.json();

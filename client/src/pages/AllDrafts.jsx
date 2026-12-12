@@ -18,21 +18,32 @@ function AllDrafts() {
         .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
 
     useEffect(() => {
+        if (!user?.id) return;
+
         const fetchDrafts = async () => {
             try {
-                setLoading(true)
-                const response = await fetch(`/api/draft?userId=${user?.id}`);
+                setLoading(true);
+                const response = await fetch('/api/draft', {
+                    credentials: 'include',
+                });
 
                 const data = await response.json();
-                setDrafts(data.data);
-                setLoading(false);
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load drafts');
+                }
+
+                setDrafts(Array.isArray(data.data) ? data.data : []);
             } catch (error) {
                 console.error('Error loading drafts:', error);
+                setDrafts([]);
+            } finally {
+                setLoading(false);
             }
         };
 
         fetchDrafts();
-    }, []);
+    }, [user?.id]);
 
     return (
         <div className="w-full items-center flex flex-col gap-y-4 self-start mt-10">

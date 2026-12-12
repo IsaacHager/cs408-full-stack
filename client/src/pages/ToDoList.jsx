@@ -36,8 +36,9 @@ function ToDoList() {
         }
 
         try {
-            const response = await fetch(`/api/draft/${selectedDraft._id}?userId=${user.id}`, {
+            const response = await fetch(`/api/draft/${selectedDraft._id}`, {
                 method: 'PUT',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ priority: parsedPriority }),
             });
@@ -111,8 +112,9 @@ function ToDoList() {
                         const newPriority = sortedDrafts.length - idx;
                         if (draft.priority === newPriority) return Promise.resolve();
 
-                        return fetch(`/api/draft/${draft._id}?userId=${user.id}`, {
+                        return fetch(`/api/draft/${draft._id}`, {
                             method: 'PUT',
+                            credentials: 'include',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ priority: newPriority }),
                         });
@@ -145,8 +147,9 @@ function ToDoList() {
 
                 await Promise.all(
                     taskUpdates.map(({ todoId, priority }) =>
-                        fetch(`/api/draft/${draft._id}/todos/${todoId}?userId=${user.id}`, {
+                        fetch(`/api/draft/${draft._id}/todos/${todoId}`, {
                             method: 'PUT',
+                            credentials: 'include',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ priority }),
                         })
@@ -167,7 +170,7 @@ function ToDoList() {
         if (!user?.id) return;
 
         try {
-            const response = await fetch(`/api/draft?userId=${user.id}`);
+            const response = await fetch('/api/draft', { credentials: 'include' });
             const data = await response.json();
 
             if (!response.ok) {
@@ -219,6 +222,7 @@ function ToDoList() {
 
                                     <button
                                         type="button"
+                                        aria-label="Collapse or expand task"
                                         onClick={() => toggleDraftCollapse(draft._id)}
                                         className="text-slate-400 hover:text-white transition-transform shrink-0"
                                     >

@@ -55,9 +55,10 @@ function ToDoBar({ params = {} }) {
 
         try {
             const response = await fetch(
-                `/api/draft/${draftId}/todos/${taskId}?userId=${user.id}`,
+                `/api/draft/${draftId}/todos/${taskId}`,
                 {
                     method: 'PUT',
+                    credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ isCompleted }),
                 }
@@ -81,44 +82,36 @@ function ToDoBar({ params = {} }) {
     }
 
     async function handleDeleteTask(taskId) {
-        if (!draftId || !user?.id) return;
+    if (!draftId) return;
 
-        try {
-            setLoading(true);
-            const getAllDescendantIds = (id) => {
-                const directChildren = (todos || []).filter(
-                    (t) => t.parentId && String(t.parentId) === String(id)
-                );
-                return [
-                    id,
-                    ...directChildren.flatMap((child) => getAllDescendantIds(child._id)),
-                ];
-            };
+    try {
+        setLoading(true);
+        const response = await fetch(
+            `/api/draft/${draftId}/todos/${taskId}`,
+            {
+                method: 'DELETE',
+                credentials: 'include',
+            }
+        );
 
-            const idsToDelete = getAllDescendantIds(taskId);
+        const data = await response.json();
 
-            const deletePromises = idsToDelete.map(async (id) => {
-                const response = await fetch(
-                    `/api/draft/${draftId}/todos/${id}?userId=${user.id}`,
-                    { method: 'DELETE' }
-                );
-
-                if (!response.ok) {
-                    const data = await response.json();
-                    throw new Error(data.error || `Failed to delete task ${id}`);
-                }
-            });
-
-            await Promise.all(deletePromises);
-
-            setRefreshTasks(prev => prev + 1);
-            onTaskChanged?.();
-            setLoading(false);
-
-        } catch (error) {
-            console.error('Error recursively deleting task: ', error);
+        if (!response.ok) {
+            throw new Error(data.error || `Failed to delete task ${taskId}`);
         }
+
+        if (data.data?.todos) {
+            setTodos(data.data.todos);
+        }
+
+        setRefreshTasks((prev) => prev + 1);
+        onTaskChanged?.();
+    } catch (error) {
+        console.error('Error recursively deleting task:', error);
+    } finally {
+        setLoading(false);
     }
+}
 
     async function handleEditTask(taskId) {
         setEditTask(taskId);
@@ -139,13 +132,20 @@ function ToDoBar({ params = {} }) {
 
         const fetchTodos = async () => {
             try {
-                const response = await fetch(`/api/draft/${draftId}/todos?userId=${user?.id}`);
+                const response = await fetch(`/api/draft/${draftId}/todos`, {
+                    credentials: 'include',
+                });
 
                 const data = await response.json();
 
-                setTodos(data);
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load todos');
+                }
+
+                setTodos(Array.isArray(data) ? data : []);
             } catch (error) {
-                console.error('Error loading drafts:', error);
+                console.error('Error loading todos:', error);
+                setTodos([]);
             }
         };
 

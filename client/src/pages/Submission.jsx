@@ -23,7 +23,7 @@ function Submission() {
 
         const fetchDrafts = async () => {
             try {
-                const response = await fetch(`/api/draft?userId=${user.id}`);
+                const response = await fetch('/api/draft', { credentials: 'include' });
                 const data = await response.json();
                 const list = Array.isArray(data) ? data : data.data || [];
                 if (cancelled) return;
@@ -33,9 +33,10 @@ function Submission() {
 
                 const entries = await Promise.all(
                     list.map(async (draft) => {
-                        const res = await fetch(
-                            `/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}?userId=${user.id}`
-                        );
+                        const res = await fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}`,
+                            {
+                                credentials: 'include'
+                            });
                         const assignmentData = await res.json();
                         const label = assignmentData?.name
                             ? `- ${assignmentData.name} (${assignmentData.course_code})`
@@ -72,9 +73,10 @@ function Submission() {
 
         const fetchAssignment = async () => {
             try {
-                const assignmentResponse = await fetch(
-                    `/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}?userId=${user.id}`
-                );
+                const assignmentResponse = await fetch(`/api/canvas/assignments/${draft.canvasCourseId}/${draft.canvasAssignmentId}`,
+                    {
+                        credentials: 'include'
+                    });
                 const assignmentData = await assignmentResponse.json();
 
                 if (!assignmentResponse.ok) {
